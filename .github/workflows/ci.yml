@@ -20,5 +20,7 @@ jobs:
         run: |
           node --check experience.js
           node --check combat.mjs
-      - name: Run regression suite
-        run: node smoke-test.cjs
+      - name: Run regression and property suites
+        run: |
+          node smoke-test.cjs
+          node --test property.test.cjs
