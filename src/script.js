@@ -39,6 +39,7 @@ const POSES = {
   crossed: { index: [4, 14, 8, 10, 0], middle: [4, 12, 6, -12.5, 0.1], ring: CURL, little: [82, 96, 50, 3, 0], thumb: 1 },
   open: { index: [3, 5, 3, -4, 0], middle: [3, 5, 3, -0.5, 0], ring: [3, 5, 3, 3, 0], little: [3, 5, 3, 9, 0], thumb: 0 },
   fist: { index: [85, 100, 55, 0, 0], middle: [86, 100, 55, 0, 0], ring: CURL, little: [82, 96, 50, 3, 0], thumb: 1 },
+  "half-vee": { index: [4, 6, 4, -5, 0], middle: [4, 6, 4, 5, 0], ring: CURL, little: [82, 96, 50, 3, 0], thumb: 1 },
   "half-ring": { index: [4, 6, 4, 2, 0], middle: [4, 6, 4, -1.5, 0], ring: [30, 48, 30, 0, 0], little: [82, 96, 50, 3, 0], thumb: 1 },
   three: { index: [4, 6, 4, 2, 0], middle: [4, 6, 4, -1.5, 0], ring: [4, 6, 4, 2, 0], little: [82, 96, 50, 3, 0], thumb: 1 },
 };

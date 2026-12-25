@@ -38,3 +38,29 @@ export const when = (events, what) => events.find((e) => e.what === what)?.t;
 
 /** @param {View} view @param {string} which @param {Parameters<typeof play>[2] & { noise?: number }} [o] */
 export const playScript = (view, which, o = {}) => play(view, scriptedDetections(view, which, { noise: o.noise ?? 0 }), o);
+
+/**
+ * Wraps a source so that some hands are not seen for a while.
+ * @param {(t: number) => Detection | null} source @param {import("../src/types").Side | "all"} side @param {number} from @param {number} to
+ * @returns {(t: number) => Detection | null}
+ */
+export const without = (source, side, from, to) => (t) => {
+  const d = source(t);
+  if (!d || t < from || t >= to) return d;
+  const hands = d.hands.filter((h) => side !== "all" && h.label !== side);
+  return hands.length ? { t, hands } : null;
+};
+
+/** Scales a performance about the middle of the view, so hands get smaller or bigger and move in step. @param {(t: number) => Detection | null} source @param {number} k @param {number} cx */
+export const scaled = (source, k, cx) => (/** @type {number} */ t) => {
+  const d = source(t);
+  if (!d) return d;
+  const f = (/** @type {import("../src/types").Point3} */ p) => ({ x: cx + (p.x - cx) * k, y: 0.5 + (p.y - 0.5) * k, z: p.z * k });
+  return { t, hands: d.hands.map((h) => ({ ...h, points: h.points.map(f) })) };
+};
+
+/**
+ * The first step at which `ok` holds, and every step's scene as the ritual gave it.
+ * @param {Scene[]} scenes @param {(s: Scene) => boolean} ok
+ */
+export const first = (scenes, ok) => scenes.find(ok)?.t;
