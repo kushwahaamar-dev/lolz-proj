@@ -147,7 +147,8 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 .loading span { flex: 1 1 12em; }
 
 .stagehost { position: absolute; inset: 0; }
-.stagehost canvas { width: 100%; height: 100%; display: block; }
+.stagehost canvas, .trace { width: 100%; height: 100%; display: block; }
+.trace { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .bar { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); display: flex; gap: 8px; z-index: 3; flex-wrap: wrap; }
 .chip, .big {
   appearance: none; cursor: pointer; background: var(--paper); color: var(--ink); border: 2px solid var(--graphite); border-radius: 3px;
@@ -174,8 +175,8 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 .replay video { max-width: 100%; max-height: calc(100% - 70px); background: #000; }
 
 .words-live { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.word { position: absolute; top: 24%; left: 50%; translate: -50% 0; text-align: center; color: var(--paper); animation: stamp 1.5s both; }
-.word ruby { font: 900 clamp(7rem, 26vmin, 17rem)/1 "Noto Words", var(--font); ruby-position: over; }
+.word { position: absolute; top: max(5%, 4.5rem); left: 50%; translate: -50% 0; text-align: center; color: var(--paper); animation: stamp 1.5s both; }
+.word ruby { font: 900 clamp(6rem, 22vmin, 14rem)/1 "Noto Words", var(--font); ruby-position: over; }
 .word rt { font: 700 clamp(1.4rem, 4vmin, 2.4rem)/1.2 var(--font); letter-spacing: 0.3em; }
 .word .en { display: block; font: 700 clamp(1.6rem, 5vmin, 3rem)/1.1 var(--font); }
 .word.blue { left: 24%; text-shadow: 0.06em 0.05em 0 var(--pencil-blue), 0 0 0.4em #000a; }

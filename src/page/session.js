@@ -3,6 +3,7 @@
 // do afterwards, and the failure messages. Nothing here touches the camera or the engine.
 
 import { hintFor } from "./hints.js";
+import { createTrace } from "./trace.js";
 
 /** @typedef {import("../types").Scene} Scene */
 /** @typedef {import("./errors.js").Problem} Problem */
@@ -40,6 +41,8 @@ export function createSession(root, say, on) {
   const leaveBtn = h("button", { type: "button", class: "chip leave" }, ["Leave"]);
   const bar = h("div", { class: "bar" }, [soundBtn, flashBtn, leaveBtn]);
 
+  const traceCanvas = /** @type {HTMLCanvasElement} */ (h("canvas", { class: "trace", "aria-hidden": "true" }));
+  let trace = createTrace(traceCanvas, false);
   const hint = h("p", { class: "hint", hidden: "" });
   const words = h("div", { class: "words-live", "aria-hidden": "true" });
 
@@ -55,7 +58,7 @@ export function createSession(root, say, on) {
 
   const slip = h("div", { class: "slip", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "problem-title" });
   const problemBox = h("div", { class: "problem", hidden: "" }, [slip]);
-  root.append(stagehost, bar, hint, words, after, replay);
+  root.append(stagehost, traceCanvas, bar, hint, words, after, replay);
   document.body.append(problemBox);
 
   let sound = true, flash = true;
@@ -103,16 +106,18 @@ export function createSession(root, say, on) {
     start(reduced) {
       stagehost.replaceChildren(h("canvas", { "aria-hidden": "true" }));
       root.hidden = false; root.classList.toggle("calm", reduced);
+      trace = createTrace(traceCanvas, reduced);
       showSwitches(true, !reduced);
       shown = pending = ""; hint.hidden = true; hint.textContent = "";
       words.replaceChildren(); after.hidden = true; problemBox.hidden = true; replay.hidden = true;
       leaveBtn.focus();
     },
-    stop() { root.hidden = true; words.replaceChildren(); after.hidden = true; problemBox.hidden = true; replay.hidden = true; },
+    stop() { trace.clear(); root.hidden = true; words.replaceChildren(); after.hidden = true; problemBox.hidden = true; replay.hidden = true; },
     /** Set the two switches to the choices made on the front page. @param {boolean} s @param {boolean} f */
     setSwitches: showSwitches,
     /** @param {Scene} scene @param {number} now */
     update(scene, now) {
+      trace.draw(scene, now);
       if (scene.happened.includes("lost")) lostAt = now;
       for (const w of /** @type {const} */ (["blue", "red", "purple"])) if (scene.happened.includes(w)) word(w);
       if (now < noticeUntil) return;

@@ -36,8 +36,13 @@ export const TIMES = {
 const PURPLE_R = 0.125;
 const SETTLE = 110; // Purple glides to the hand with this time constant
 
-/** @type {Record<View, { far: number; near: number }>} */
-const REACH = { mirror: { far: 3, near: 0.5 }, window: { far: 0.6, near: 0.2 } };
+/**
+ * Where the join starts and ends, as the gap between index and middle fingertips (window) or between the two hands'
+ * fingertips (mirror), in hand sizes. In window, 35 real V signs measured 0.42 to 0.93 and 35 real closed two-finger
+ * hands 0.16 to 0.29, so `near` has to sit above 0.29 or one person in two could not close it.
+ * @type {Record<View, { far: number; near: number }>}
+ */
+const REACH = { mirror: { far: 3, near: 0.5 }, window: { far: 0.6, near: 0.3 } };
 
 const CALLS = new Set(["two", "vee"]);
 /** @param {{x:number;y:number}} a @param {{x:number;y:number}} b */ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

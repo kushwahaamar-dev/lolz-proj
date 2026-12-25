@@ -6,6 +6,7 @@ import { createSession } from "./page/session.js";
 import { createHands } from "./hands.js";
 import { createRitual } from "./ritual.js";
 import { demoTracker, wantsDemo } from "./page/demo.js";
+import { fitToView } from "./page/fit.js";
 import { cameraProblem, noWebGL, downloadFailed, cameraLost, trackerFailed } from "./page/errors.js";
 
 /** @typedef {import("./types").View} View */
@@ -191,7 +192,10 @@ function loop(r, which) {
       busy = true;
       Promise.resolve().then(() => r.tracker.detect(r.video, now)).then((det) => {
         errors = 0;
-        if (det !== undefined) current = hands.update(det, now);
+        if (det === undefined) return;
+        const c = session.canvas;
+        // the demo's hands are already in view units
+        current = hands.update(det && !wantsDemo() ? fitToView(det, { w: r.video.videoWidth, h: r.video.videoHeight }, { w: c.clientWidth, h: c.clientHeight }) : det, now);
       }).catch(() => { if (++errors >= 5 && r.running) { stopRun(); session.stop(); showFront(); session.problem(trackerFailed); } }).finally(() => { busy = false; });
     }
     const scene = ritual.step(current, now);
