@@ -23,11 +23,11 @@ const FINGERS = /** @type {const} */ ({
   thumb: [1, 2, 3, 4], index: [5, 6, 7, 8], middle: [9, 10, 11, 12], ring: [13, 14, 15, 16], little: [17, 18, 19, 20],
 });
 // A finger counts as straight when tip-to-knuckle is this much of the bone length. Entering needs more than leaving.
-const STRAIGHT = { enter: 0.9, leave: 0.78, thumbEnter: 0.88, thumbLeave: 0.76 };
+export const STRAIGHT = { enter: 0.9, leave: 0.78, thumbEnter: 0.88, thumbLeave: 0.76 };
 // Gap between the two fingertips divided by the gap between their knuckles.
-const VEE = { enter: 1.45, leave: 1.15 };
+export const VEE = { enter: 1.45, leave: 1.15 };
 // Sideways offset of middle tip from index tip, in knuckle gaps. Negative means the fingers are crossed.
-const CROSS = { enter: -0.25, leave: 0.1 };
+export const CROSS = { enter: -0.25, leave: 0.1 };
 
 /** @param {number} dt seconds @param {number} cutoff Hz */
 const alpha = (dt, cutoff) => 1 / (1 + 1 / (2 * Math.PI * cutoff) / dt);

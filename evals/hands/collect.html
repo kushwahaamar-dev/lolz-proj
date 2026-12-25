@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>collect</title>
+<canvas id="c" width="640" height="480"></canvas>
+<script type="module">
+// Runs the real hand model over still pictures. The picture is drawn into a 640 by 480 frame at the requested size
+// (its height as a share of the frame's short side) on a plain background the colour of its own border.
+// Query: list = json of [{ src, scale, full }] (full: a whole scene, only shrunk to 640 on its long side), from, to, delegate, root = where vision_bundle.mjs, wasm and model live.
+const q = new URLSearchParams(location.search);
+const root = q.get("root");
+const out = { results: [] };
+(async () => {
+  try {
+    const mp = await import(`${root}/vision_bundle.mjs`);
+    const fileset = await mp.FilesetResolver.forVisionTasks(`${root}/wasm`, q.get("module") === "1");
+    const hl = await mp.HandLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: q.get("model"), delegate: q.get("delegate") ?? "GPU" },
+      runningMode: "IMAGE", numHands: 2,
+    });
+    const list = await (await fetch(q.get("list"))).json();
+    const c = document.getElementById("c"), g = c.getContext("2d", { willReadFrequently: true });
+    const from = Number(q.get("from") ?? 0), to = Math.min(list.length, Number(q.get("to") ?? list.length));
+    for (let i = from; i < to; i++) {
+      const it = list[i];
+      const res = { i };
+      try {
+        const im = new Image(); im.src = it.src; await im.decode();
+        const tmp = document.createElement("canvas"); tmp.width = im.width; tmp.height = im.height;
+        const tg = tmp.getContext("2d", { willReadFrequently: true }); tg.drawImage(im, 0, 0);
+        if (it.full) {
+          const k = 640 / Math.max(im.width, im.height);
+          c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+          g.drawImage(im, 0, 0, c.width, c.height);
+        } else {
+          c.width = 640; c.height = 480;
+          const px = [tg.getImageData(0, 0, 1, 1).data, tg.getImageData(im.width - 1, 0, 1, 1).data, tg.getImageData(0, im.height - 1, 1, 1).data, tg.getImageData(im.width - 1, im.height - 1, 1, 1).data];
+          const mean = [0, 1, 2].map((k) => Math.round(px.reduce((a, p) => a + p[k], 0) / 4));
+          g.fillStyle = `rgb(${mean})`; g.fillRect(0, 0, 640, 480);
+          const hh = it.scale * 480, ww = im.width / im.height * hh;
+          g.drawImage(im, 320 - ww / 2, 240 - hh / 2, ww, hh);
+        }
+        res.frame = [c.width, c.height];
+        const t = performance.now();
+        const r = hl.detect(c);
+        res.ms = performance.now() - t;
+        res.hands = r.landmarks.map((m, k) => ({
+          label: r.handedness[k][0].categoryName, score: r.handedness[k][0].score,
+          p: m.map((p) => [p.x, p.y, p.z]), w: r.worldLandmarks[k].map((p) => [p.x, p.y, p.z]),
+        }));
+      } catch (e) { res.error = String(e); }
+      out.results.push(res);
+    }
+  } catch (e) { out.error = String(e && e.stack || e); }
+  window.__out = out; document.title = "done";
+})();
+</script>

@@ -51,7 +51,7 @@ void main() {
   vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uView;
   float d = seg(p, uA.xy, uA.zw);
   float tear = texture(uNoise, vec3(p * 5.0, 0.3)).r - 0.5;
-  d += tear * 0.42 * min(uCap.x, 0.5);
+  d += tear * 0.16 * min(uCap.x, 0.3);
   if (d >= uCap.x) discard;
   float depth = clamp(1.0 - d / min(uCap.x, uCap.y), 0.0, 1.0);
   o = vec4(uLand.x + depth * uLand.y * 0.86, 0.0, 0.0, 1.0);
@@ -104,27 +104,31 @@ vec4 blueBall(vec2 l, float pw, vec2 toward, float stretch) {
   float zmax = sqrt(max(1.0 - rho2, 0.0));
   if (zmax <= 0.0) return vec4(0.0);
   float dz = 2.0 * zmax / float(uSteps);
+  float jit = h21(gl_FragCoord.xy + fract(uT) * 31.0);
   vec3 acc = vec3(0.0); float tr = 1.0;
   float spin = uT * (0.55 - 0.3 * uCalm);
   for (int i = 0; i < 24; i++) {
     if (i >= uSteps) break;
-    float z = zmax - (float(i) + 0.5) * dz;
+    float z = zmax - (float(i) + jit) * dz;
     vec3 P = vec3(l, z);
     float rr = length(P);
     float ang = atan(P.y, P.x);
     float twist = 2.6 / (rr + 0.3);
     float u = (ang + twist + spin) / TAU * 5.0;
-    float f = nG(vec3(u * 0.5, rr * 1.1 - uT * 0.55, z * 0.55));
+    float f = nG(vec3(u * 0.5, rr * 1.1 - uT * 0.5, z * 0.55));
+    float g2 = nG(vec3(u * 1.0 + 0.37, rr * 2.4 - uT * 0.8, z * 0.8 + 2.0));
     float f2 = nR(vec3(u * 0.25 + 0.3, rr * 2.3 - uT * 0.3, z * 0.9 + 1.7));
-    float fil = pow(clamp(1.0 - abs(f * 2.0 - 1.0) * 1.15, 0.0, 1.0), 3.0);
-    float shell = smoothstep(1.0, 0.55, rr);
-    float dens = shell * (0.28 + 1.7 * fil * (0.5 + f2)) ;
-    float hot = exp(-rr * rr * 11.0);
-    vec3 c = mix(vec3(0.015, 0.16, 1.05), vec3(0.12, 0.75, 1.9), smoothstep(0.95, 0.25, rr));
-    c += fil * vec3(0.12, 0.5, 1.2) * 0.7;
-    c += hot * vec3(0.85, 1.7, 2.6) * 2.4;
-    acc += tr * c * dens * dz * 3.4;
-    tr *= exp(-dens * dz * 2.6);
+    float fil = pow(clamp(1.0 - abs(f * 2.0 - 1.0) * 1.25, 0.0, 1.0), 4.0) + 0.6 * pow(clamp(1.0 - abs(g2 * 2.0 - 1.0) * 1.4, 0.0, 1.0), 5.0);
+    float shell = smoothstep(1.0, 0.7, rr);
+    float skin = exp(-pow((rr - 0.9) / 0.07, 2.0));
+    float dens = shell * (0.22 + 2.6 * fil * (0.35 + f2)) + skin * 0.8;
+    float hot = exp(-rr * rr * 14.0);
+    vec3 c = mix(vec3(0.002, 0.03, 0.4), vec3(0.02, 0.25, 1.2), smoothstep(0.95, 0.3, rr)) * (0.4 + 0.8 * f2);
+    c += fil * vec3(0.3, 1.1, 2.8);
+    c += skin * vec3(0.15, 0.7, 2.0);
+    c += hot * vec3(0.9, 1.8, 2.8) * 3.5;
+    acc += tr * c * dens * dz * 1.5;
+    tr *= exp(-dens * dz * 3.4);
   }
   return vec4(acc * pw, (1.0 - tr) * pw);
 }
@@ -135,28 +139,32 @@ vec4 redBall(vec2 l, float pw, vec2 toward, float stretch) {
   float zmax = sqrt(max(1.0 - rho2, 0.0));
   if (zmax <= 0.0) return vec4(0.0);
   float dz = 2.0 * zmax / float(uSteps);
+  float jit = h21(gl_FragCoord.xy + fract(uT) * 31.0);
   vec3 acc = vec3(0.0); float tr = 1.0;
   float speed = 1.15 - 0.5 * uCalm;
   for (int i = 0; i < 24; i++) {
     if (i >= uSteps) break;
-    float z = zmax - (float(i) + 0.5) * dz;
+    float z = zmax - (float(i) + jit) * dz;
     vec3 P = vec3(l, z);
     float rr = length(P);
-    float n = nR(P * 1.6 + vec3(0.0, uT * 0.4, 0.0));
+    float n = nR(P * 2.2 + vec3(0.0, uT * 0.5, 0.0));
+    float n2 = nG(P * 3.5 - vec3(0.0, uT * 0.9, 0.0));
     float shells = 0.0;
     for (int k = 0; k < 3; k++) {
       float ph = fract(uT * speed + float(k) / 3.0);
-      float rk = 0.18 + 0.95 * ph;
-      shells += exp(-pow((rr - rk) / (0.055 + 0.05 * ph), 2.0)) * (1.0 - ph) * (1.0 - ph);
+      float rk = 0.18 + 0.85 * ph;
+      shells += exp(-pow((rr - rk) / (0.1 + 0.06 * ph), 2.0)) * (1.0 - ph) * (1.0 - ph);
     }
-    float core = exp(-rr * rr * 26.0);
-    float mantle = smoothstep(1.0, 0.1, rr);
-    float dens = mantle * (0.25 + 1.1 * n) + shells * 1.9;
-    vec3 c = mix(vec3(0.9, 0.06, 0.03), vec3(1.9, 0.38, 0.1), smoothstep(0.9, 0.2, rr));
-    c += shells * vec3(1.3, 0.35, 0.18);
-    c += core * vec3(3.2, 2.5, 2.0) * 2.6;
+    float core = exp(-rr * rr * 30.0);
+    float mantle = smoothstep(1.0, 0.15, rr);
+    float tongues = pow(clamp(1.0 - abs(n2 * 2.0 - 1.0) * 1.3, 0.0, 1.0), 3.0);
+    float dens = mantle * (0.18 + 1.0 * n + 1.2 * tongues) + shells * 1.2;
+    vec3 c = mix(vec3(0.7, 0.03, 0.02), vec3(1.9, 0.34, 0.08), smoothstep(0.9, 0.2, rr)) * (0.55 + 0.9 * n);
+    c += tongues * vec3(1.6, 0.5, 0.15);
+    c += shells * vec3(1.6, 0.5, 0.25);
+    c += core * vec3(3.2, 2.6, 2.2) * 2.8;
     acc += tr * c * dens * dz * 3.0;
-    tr *= exp(-dens * dz * 2.1);
+    tr *= exp(-dens * dz * 2.4);
   }
   return vec4(acc * pw, (1.0 - tr) * pw);
 }
@@ -176,8 +184,8 @@ void main() {
     vec2 d = p - uBlue.xy; float R = uBlue.z; float r = length(d) + 1e-4; float x = r / R;
     xB = x; dB = r;
     float pw = uBlue.w;
-    float m = 1.5 * R * pw * x / (1.0 + x * x) * exp(-x * 0.12);
-    float ang = pw * 1.7 * exp(-pow(x / 2.3, 2.0));
+    float m = 1.25 * R * pw * x / (1.0 + x * x) * exp(-x * 0.12);
+    float ang = pw * 1.5 * exp(-pow(x / 1.9, 2.0));
     vec2 f = rot(ang) * (d + d / r * m);
     dQ += uBlue.xy + f - p;
     if (uRed.w > 0.0) toRed = normalize(uRed.xy - uBlue.xy + 1e-5);
@@ -215,7 +223,10 @@ void main() {
   vec2 dP = vec2(0.0);
   float Rp = uPurple.z;
   if (uPurple.w > 0.0) { dP = p - uPurple.xy; rP = length(dP); }
-  if (uPurple.w > 0.0 && rP < 14.0 * Rp) {
+  bool inHeart = uPurple.w > 0.0 && rP < 0.78 * Rp;
+  if (inHeart) {
+    fm = p; base = vec3(0.0);
+  } else if (uPurple.w > 0.0 && rP < 14.0 * Rp) {
     vec3 acc = vec3(0.0), ws = vec3(0.0);
     float sm = 0.16 * smoothstep(5.0 * Rp, 1.0 * Rp, rP);
     fm = p;
@@ -235,9 +246,12 @@ void main() {
 
   // a little relief from the picture's own light and dark so the lights rake across it
   float e = 2.2 * pxl;
-  float lx = luma(pic(fm + vec2(e, 0.0))) - luma(pic(fm - vec2(e, 0.0)));
-  float ly = luma(pic(fm + vec2(0.0, e))) - luma(pic(fm - vec2(0.0, e)));
-  vec3 N = normalize(vec3(-lx * 5.0, -ly * 5.0, 1.0));
+  vec3 N = vec3(0.0, 0.0, 1.0);
+  if (!inHeart && (uBlue.w > 0.0 || uRed.w > 0.0)) {
+    float lx = luma(pic(fm + vec2(e, 0.0))) - luma(pic(fm - vec2(e, 0.0)));
+    float ly = luma(pic(fm + vec2(0.0, e))) - luma(pic(fm - vec2(0.0, e)));
+    N = normalize(vec3(-lx * 5.0, -ly * 5.0, 1.0));
+  }
 
   vec3 lit = base * 0.74;
   if (uBlue.w > 0.0) {
@@ -245,7 +259,7 @@ void main() {
     vec3 L = normalize(vec3(d, R * 1.3));
     float att = 1.0 / pow(1.0 + pow(dist / (3.0 * R), 2.0), 1.25);
     float dif = 0.3 + 0.95 * max(dot(N, L), 0.0);
-    lit += base * vec3(0.07, 0.4, 1.35) * uBlue.w * att * dif * 1.05;
+    lit += base * vec3(0.07, 0.4, 1.35) * uBlue.w * att * dif * 0.8 * (1.0 - 0.4 * calm);
     add += vec3(0.02, 0.1, 0.4) * att * att * uBlue.w * 0.35;
   }
   if (uRed.w > 0.0) {
@@ -253,7 +267,7 @@ void main() {
     vec3 L = normalize(vec3(d, R * 0.9));
     float att = 1.0 / pow(1.0 + pow(dist / (1.7 * R), 2.0), 1.7);
     float dif = 0.25 + 1.1 * max(dot(N, L), 0.0);
-    lit += base * vec3(1.9, 0.32, 0.09) * uRed.w * att * dif * 1.35;
+    lit += base * vec3(1.9, 0.32, 0.09) * uRed.w * att * dif * 1.35 * (1.0 - 0.4 * calm);
     add += vec3(0.5, 0.06, 0.02) * att * uRed.w * 0.3;
   }
 
@@ -279,6 +293,7 @@ void main() {
     add += exp(-pow((x - 0.93) / 0.12, 2.0)) * VIOLET * 1.0 * pw;
     // a few long arcs that walk around it, each born, wandering and fading in turn
     for (int k = 0; k < 6; k++) {
+      if (inHeart) break;
       float fk = float(k);
       float life = uT * (0.7 - 0.4 * calm) + fk * 0.37;
       float cyc = floor(life), ph = fract(life);
@@ -298,7 +313,7 @@ void main() {
     add += VIOLET * 0.2 * pw * exp(-max(x - 0.9, 0.0) * 0.7) * smoothstep(0.7, 0.92, x);
     // things pulled in
     int np = 8 + 4 * uOct;
-    if (x < 5.0) {
+    if (x < 5.0 && !inHeart) {
       for (int i = 0; i < 24; i++) {
         if (i >= np) break;
         float id = float(i);
@@ -306,7 +321,7 @@ void main() {
         float ph = fract(uT * sp * (1.0 - 0.5 * calm) + h21(vec2(id, 9.7)));
         float a0 = id * 2.39996 + ph * 2.4;
         float r0 = Rp * (0.95 + 3.9 * (1.0 - ph) * (1.0 - ph));
-        float ph2 = max(ph - 0.035, 0.0);
+        float ph2 = max(ph - 0.012, 0.0);
         float a1 = id * 2.39996 + ph2 * 2.4;
         float r1 = Rp * (0.95 + 3.9 * (1.0 - ph2) * (1.0 - ph2));
         vec2 A = uPurple.xy + r0 * vec2(cos(a0), sin(a0)), B = uPurple.xy + r1 * vec2(cos(a1), sin(a1));
@@ -314,7 +329,7 @@ void main() {
         float hh = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-8), 0.0, 1.0);
         float dd = length(pa - ba * hh);
         float life = smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.82, 1.0, ph));
-        add += exp(-pow(dd / (0.0016 + 0.0012 * hh), 2.0)) * mix(vec3(1.4, 1.0, 2.4), vec3(0.7, 0.35, 1.5), hh) * 2.2 * life * pw;
+        add += exp(-pow(dd / (0.0024 + 0.001 * hh), 2.0)) * mix(vec3(1.4, 1.0, 2.4), vec3(0.7, 0.35, 1.5), hh) * 2.2 * life * pw;
       }
     }
     // dark filaments just inside the edge give the heart some depth
@@ -338,7 +353,7 @@ void main() {
     vec3 cb = vec3(0.12, 0.5, 1.9), cr = vec3(1.9, 0.32, 0.12);
     vec3 spi = cb * cA + cr * cB;
     spi = mix(spi, VIOLET * 2.5 * (cA + cB), smoothstep(0.65, 1.0, k) * 0.7);
-    add += spi * env * streak * 1.7;
+    add += spi * env * streak * 1.7 * (1.0 - 0.4 * calm);
     lit *= 1.0 - 0.3 * env * (cA + cB);
   }
 
@@ -349,21 +364,25 @@ void main() {
   if (uHoleOn > 0.5) {
     float tHeal = texture(uHole, vec2(p.x / uView.x, 1.0 - p.y / uView.y)).r;
     float crawl = uT * (1.0 - 0.7 * calm);
-    float nz = nR(vec3(p * 5.0, crawl * 0.12)) - 0.5;
-    nz += 0.55 * (nR(vec3(p * 17.0, crawl * 0.35 + 2.0)) - 0.5);
-    nz += 0.25 * (nR(vec3(p * 53.0, crawl * 0.8 + 4.0)) - 0.5);
-    float f = tHeal + nz * 0.9 - uHoleT;
+    float nz = nR(vec3(p * 3.0, crawl * 0.1)) - 0.5;
+    nz += 0.6 * (nR(vec3(p * 9.0, crawl * 0.3 + 2.0)) - 0.5);
+    nz += 0.12 * (nR(vec3(p * 27.0, crawl * 0.7 + 4.0)) - 0.5);
+    float tear = clamp(0.014 * fwidth(tHeal) / pxl, 0.02, 0.5);
+    float f = tHeal + nz * 2.0 * tear - uHoleT;
     float fw = max(fwidth(f), 1e-5);
     float dist = f / fw;
     voidness = smoothstep(-0.7, 0.7, dist) * step(0.0001, tHeal);
     float line = exp(-pow(dist / 1.5, 2.0));
-    float scorch = exp(-max(f, 0.0) / 0.22) * smoothstep(-1.0, 1.0, dist);
-    float glowOut = exp(-max(-f, 0.0) / 0.3) * smoothstep(1.0, -1.0, dist);
-    float ember = step(0.985, h21(floor(p * 260.0) + floor(uT * 9.0))) * scorch;
+    float span = clamp(0.03 * fwidth(tHeal) / pxl, 0.012, 0.22);
+    line *= step(abs(f), span * 2.5);
+    float scorch = exp(-max(f, 0.0) / span) * smoothstep(-1.0, 1.0, dist);
+    float glowOut = exp(-max(-f, 0.0) / (span * 1.5)) * smoothstep(1.0, -1.0, dist);
+    float ember = step(0.99, h21(floor(p * 200.0) + floor(uT * 9.0))) * scorch;
     float on = step(0.0001, tHeal);
-    add += on * (line * vec3(1.9, 1.45, 2.8) * 3.0 + glowOut * VIOLET * 0.32 + scorch * vec3(0.5, 0.15, 0.9) * 0.12 + ember * vec3(1.6, 0.9, 2.4) * 1.5);
+    add *= mix(1.0 - voidness, 1.0, smoothstep(2.2, 1.3, rP / Rp));
+    add += on * (line * vec3(1.9, 1.45, 2.8) * 2.2 + glowOut * VIOLET * 0.22 + scorch * vec3(0.5, 0.15, 0.9) * 0.12 + ember * vec3(1.6, 0.9, 2.4) * 1.5);
     col *= 1.0 - voidness;
-    edgeMask = min(edgeMask, 1.0 - 0.8 * voidness);
+    edgeMask = min(edgeMask, 1.0 - 0.96 * voidness);
   }
 
   // the orbs, on top of whatever is left of the room
@@ -399,7 +418,7 @@ void main() {
   }
 
   col += add;
-  col += uFlash * vec3(1.2, 0.95, 1.7) * (0.04 + 0.96 * exp(-length(p - uFlashAt) / 0.45));
+  col += uFlash * edgeMask * vec3(1.2, 0.95, 1.7) * (0.04 + 0.96 * exp(-length(p - uFlashAt) / 0.45));
   o = vec4(col, edgeMask);
 }`.replace("picHoleUv(p)", "vec2(p.x / uView.x, 1.0 - p.y / uView.y)");
 
@@ -491,7 +510,7 @@ vec3 keyDrawing(vec2 p) {
   float v = uBoil;
   vec2 w = (vec2(nR(vec3(p * 6.0, v * 0.31)), nR(vec3(p * 6.0 + 5.0, v * 0.31 + 0.5))) - 0.5) * 0.007;
   vec2 q = p + w;
-  float e1 = 1.3 * px() * inkPx(), e2 = 3.2 * px() * inkPx();
+  float e1 = 1.3 * px() * inkPx(), e2 = 5.5 * px() * inkPx();
   float c = tone2(q);
   float n0 = tone2(q + vec2(0, -e1)), s0 = tone2(q + vec2(0, e1)), e0 = tone2(q + vec2(e1, 0)), w0 = tone2(q + vec2(-e1, 0));
   float ne = tone2(q + vec2(e1, -e1)), nw = tone2(q + vec2(-e1, -e1)), se = tone2(q + vec2(e1, e1)), sw = tone2(q + vec2(-e1, e1));

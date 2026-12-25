@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>tracker check</title>
+<video id="v" playsinline muted autoplay width="320"></video>
+<pre id="log"></pre>
+<script type="module">
+// Drives src/tracker.js against the browser's fake camera and records how long the main thread is blocked in each phase.
+// ?fallback=1 hides Worker so the main-thread path runs. ?kill=error|stall breaks the worker once it is working.
+import { createTracker } from "../src/tracker.js";
+
+const q = new URLSearchParams(location.search);
+const out = { phases: {}, kill: q.get("kill"), fallback: !!q.get("fallback") };
+let phase = "load";
+const stats = () => (out.phases[phase] ??= { longest: 0, tasks: [], gap: 0, detections: 0, withHands: 0, roundTrip: [] });
+
+new PerformanceObserver((list) => {
+  for (const e of list.getEntries()) { const s = stats(); s.tasks.push(Math.round(e.duration)); s.longest = Math.max(s.longest, e.duration); }
+}).observe({ entryTypes: ["longtask"] });
+
+const t0all = performance.now();
+let beat = performance.now();
+setInterval(() => { const n = performance.now(); const s = stats(); const late = n - beat - 4; s.gap = Math.max(s.gap, late); if (late > 50) (s.stalls ??= []).push([Math.round(n - t0all), Math.round(late)]); beat = n; }, 4);
+
+const workers = [];
+if (q.get("fallback")) delete window.Worker;
+else {
+  const Real = window.Worker;
+  window.Worker = class extends Real { constructor(...a) { super(...a); workers.push(this); } };
+}
+
+(async () => {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } });
+  const v = /** @type {HTMLVideoElement} */ (document.getElementById("v"));
+  v.srcObject = stream;
+  await v.play();
+  const tracker = createTracker(q.get("view") ?? "mirror");
+  const progress = [];
+  const t0 = performance.now();
+  await tracker.load((f, stage) => progress.push([Math.round(performance.now() - t0), +f.toFixed(3), stage]));
+  out.loadMs = Math.round(performance.now() - t0);
+  out.progress = { updates: progress.length, monotonic: progress.every((p, i) => i === 0 || p[1] >= progress[i - 1][1]), last: progress.slice(-3) };
+  out.mode = tracker.mode; out.delegate = tracker.delegate;
+  phase = "use";
+  const modes = [];
+  const end = performance.now() + Number(q.get("seconds") ?? 8) * 1000;
+  let killed = false;
+  while (performance.now() < end) {
+    await new Promise(requestAnimationFrame);
+    if (q.get("kill") && !killed && performance.now() > end - 6000 && workers.length) {
+      killed = true;
+      const w = workers[workers.length - 1];
+      if (q.get("kill") === "error") w.dispatchEvent(new ErrorEvent("error", { message: "test crash" }));
+      else w.terminate();
+    }
+    const began = performance.now();
+    const d = await tracker.detect(v, performance.now());
+    if (modes[modes.length - 1] !== tracker.mode) modes.push(tracker.mode);
+    if (!d) continue;
+    const s = stats();
+    s.detections++; if (d.hands.length) s.withHands++;
+    s.roundTrip.push(Math.round(performance.now() - began));
+    if (s.roundTrip.length <= 4) (s.first ??= []).push(Math.round(performance.now() - began));
+  }
+  out.modes = modes;
+  out.restartsSeen = workers.length;
+  out.finalMode = tracker.mode;
+  phase = "close";
+  tracker.close();
+  out.closedMode = tracker.mode;
+  await new Promise((r) => setTimeout(r, 800));
+  const after = await tracker.detect(v, performance.now());
+  out.detectAfterClose = after === undefined ? "undefined" : "something";
+  for (const s of Object.values(out.phases)) {
+    s.tasks = s.tasks.sort((a, b) => b - a).slice(0, 5);
+    const rt = s.roundTrip.sort((a, b) => a - b);
+    s.rtMedian = rt[rt.length >> 1]; s.rtMax = rt[rt.length - 1]; s.rtP95 = rt[Math.floor(rt.length * 0.95)]; delete s.roundTrip;
+  }
+  window.__out = out;
+  document.title = "done";
+})().catch((e) => { out.error = String(e && e.stack || e); window.__out = out; document.title = "done"; });
+</script>

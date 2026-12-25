@@ -22,7 +22,7 @@ const NEAR_BEAT = 0.3;  // Hz when they have met: one beat every three seconds
 const HOLLOW = 600;     // ms after the touch that Blue and Red may not come back, unless Purple comes first
 
 /** Linear gains, set by measuring renders. */
-export const LEVEL = { blue: 0.065, red: 0.045, purple: 0.02, release: 0.22, land: 0.18, embers: 0.08, room: 0.5 };
+export const LEVEL = { blue: 0.065, red: 0.045, purple: 0.02, release: 0.22, land: 0.18, embers: 0.08, room: 1 };
 
 /** @param {number} x */ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 /** How far apart Red and Blue sound, in hertz, when the hands have closed `joined` of the way. @param {number} joined */
@@ -245,7 +245,7 @@ export function createVoices(ctx, out) {
   /** @param {Shot} shot @param {number} at */
   function land(at, shot) {
     if (shot.goes === "at-camera") {
-      thump(at, 75, 28, 0.25, 0.8, LEVEL.land, 0.6);
+      thump(at, 75, 28, 0.25, 0.5, LEVEL.land, 0.6);
       rush(at, 2500, 120, 1.6, { level: LEVEL.land * 0.8, rise: 0.02, tc: 0.7, wet: 0.7, panFrom: 0, panTo: 0, q: 0.8 });
     } else if (shot.goes === "away") {
       thump(at, 90, 36, 0.15, 0.4, LEVEL.land * 0.8, 0.8);

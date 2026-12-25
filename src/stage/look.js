@@ -18,10 +18,12 @@ const OPEN_BEFORE = 90, OPEN_AFTER = 230; // `away`: the ball opens around the m
 /**
  * Where a released Purple is, how big, and what it has cut out so far.
  * @param {Shot} shot @param {number} t milliseconds
+ * @param {boolean} [slow] swallowing the view takes almost twice as long, for people who asked for no flashes
  * @returns {{ orb: { x: number; y: number; r: number; power: number } | null; cut: { ax: number; ay: number; bx: number; by: number; r: number } | null; land: number }}
  */
-export function shotAt(shot, t) {
-  const { from, to, born, lasts, goes } = shot;
+export function shotAt(shot, t, slow = false) {
+  const { from, to, born, goes } = shot;
+  const lasts = slow && goes === "at-camera" ? shot.lasts * 1.8 : shot.lasts;
   const land = born + lasts;
   const u = clamp01((t - born) / lasts);
   if (goes === "aside") {
@@ -54,6 +56,8 @@ export function createLook() {
   let seenShot = -1e9, flashAt = -1e9, keyAllowed = true, flashX = 0, flashY = 0;
   const starts = /** @type {number[]} */ ([]);
   let lastT = -1e9, blueP = 0, redP = 0, lastJoined = 0;
+  /** @type {number[] | null} */ let lastBlue = null;
+  /** @type {number[] | null} */ let lastRed = null;
   let landShock = { t: -1e9, x: 0, y: 0 };
 
   /** Whether an event that flashes may start now: at least FLASH_GAP after the last one. @param {number} t */
@@ -61,7 +65,7 @@ export function createLook() {
   /** @param {number} t */ const note = (t) => { starts.push(t); if (starts.length > 6) starts.shift(); };
 
   return {
-    reset() { impactAt = -1e9; seenShot = -1e9; flashAt = -1e9; starts.length = 0; lastT = -1e9; blueP = redP = 0; lastJoined = 0; landShock = { t: -1e9, x: 0, y: 0 }; },
+    reset() { impactAt = -1e9; seenShot = -1e9; flashAt = -1e9; starts.length = 0; lastT = -1e9; blueP = redP = 0; lastJoined = 0; lastBlue = lastRed = null; landShock = { t: -1e9, x: 0, y: 0 }; },
 
     /**
      * @param {Scene} s @param {boolean} flashes
@@ -98,10 +102,11 @@ export function createLook() {
       }
       const flash = flashes ? flashLevel(t - flashAt) : 0;
 
-      // with flashes off the lights change slowly
-      const slow = (/** @type {number} */ cur, /** @type {number} */ target) => (flashes || dt === 0 ? target : cur + (target - cur) * (1 - Math.exp(-dt / 350)));
-      blueP = slow(blueP, b0?.power ?? 0);
-      redP = slow(redP, r0?.power ?? 0);
+      // lights never cut: when a force goes (at the meeting it is replaced by Purple) it fades, slowly with flashes off
+      const tau = flashes ? 70 : 550;
+      const ease = (/** @type {number} */ cur, /** @type {number} */ target) => (dt === 0 ? target : target > cur && flashes ? target : cur + (target - cur) * (1 - Math.exp(-dt / tau)));
+      blueP = ease(blueP, b0?.power ?? 0);
+      redP = ease(redP, r0?.power ?? 0);
 
       /** @type {number[] | null} */ let blue = null, red = null;
       const j = s.joined;
@@ -112,20 +117,22 @@ export function createLook() {
         const c = Math.cos(phi), sn = Math.sin(phi);
         const bx = b0.x - mx, by = b0.y - my;
         const grow = 1 + 0.35 * j * j;
-        blue = [mx + bx * c - by * sn, my + bx * sn + by * c, b0.r * 1.15 * grow, flashes ? b0.power : blueP];
-        red = [mx - (bx * c - by * sn), my - (bx * sn + by * c), r0.r * 0.9 * grow, flashes ? r0.power : redP];
+        lastBlue = [mx + bx * c - by * sn, my + bx * sn + by * c, b0.r * 1.15 * grow];
+        lastRed = [mx - (bx * c - by * sn), my - (bx * sn + by * c), r0.r * 0.9 * grow];
         spiral = [mx, my, phi, (b0.r + r0.r) * 0.5];
       } else {
-        if (b0) blue = [b0.x, b0.y, b0.r * 1.15, flashes ? b0.power : blueP];
-        if (r0) red = [r0.x, r0.y, r0.r * 0.9, flashes ? r0.power : redP];
+        if (b0) lastBlue = [b0.x, b0.y, b0.r * 1.15];
+        if (r0) lastRed = [r0.x, r0.y, r0.r * 0.9];
       }
+      if (lastBlue && blueP > 0.01) blue = [lastBlue[0], lastBlue[1], lastBlue[2], blueP];
+      if (lastRed && redP > 0.01) red = [lastRed[0], lastRed[1], lastRed[2], redP];
 
       /** @type {number[] | null} */ let purple = null;
       /** @type {ReturnType<typeof shotAt>["cut"]} */ let cut = null;
       let land = 0;
       if (s.purple) purple = [s.purple.x, s.purple.y, s.purple.r, s.purple.power];
       if (s.shot) {
-        const a = shotAt(s.shot, t);
+        const a = shotAt(s.shot, t, !flashes);
         land = a.land;
         if (a.orb) purple = [a.orb.x, a.orb.y, a.orb.r, a.orb.power];
         if (t < a.land + OPEN_AFTER + 60) cut = a.cut;
