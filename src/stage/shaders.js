@@ -379,9 +379,10 @@ void main() {
     float glowOut = exp(-max(-f, 0.0) / (span * 1.5)) * smoothstep(1.0, -1.0, dist);
     float ember = step(0.99, h21(floor(p * 200.0) + floor(uT * 9.0))) * scorch;
     float on = step(0.0001, tHeal);
+    add *= mix(1.0 - voidness, 1.0, smoothstep(2.2, 1.3, rP / Rp));
     add += on * (line * vec3(1.9, 1.45, 2.8) * 2.2 + glowOut * VIOLET * 0.22 + scorch * vec3(0.5, 0.15, 0.9) * 0.12 + ember * vec3(1.6, 0.9, 2.4) * 1.5);
     col *= 1.0 - voidness;
-    edgeMask = min(edgeMask, 1.0 - 0.8 * voidness);
+    edgeMask = min(edgeMask, 1.0 - 0.96 * voidness);
   }
 
   // the orbs, on top of whatever is left of the room

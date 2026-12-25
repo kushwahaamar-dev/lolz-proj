@@ -22,7 +22,7 @@ const err = document.getElementById("err");
 window.addEventListener("error", (e) => { err.textContent += e.message + "\n"; });
 window.addEventListener("unhandledrejection", (e) => { err.textContent += String(e.reason) + "\n"; });
 
-let stage = null, hands, ritual, source, img = null, view = "mirror", t = 0, step = 1000 / 60;
+let lastScene = null, stage = null, hands, ritual, source, img = null, view = "mirror", t = 0, step = 1000 / 60;
 const log = [];
 window.__log = log;
 
@@ -50,9 +50,10 @@ window.__to = (ms, o = {}) => {
     s = ritual.step(hands.update(source(t), t), t);
     for (const h of s.happened) log.push({ t: Math.round(t), what: h });
     if (!o.skipDraw || t + step > ms) stage.draw(s, img);
+    lastScene = s;
     t += step;
   }
-  return s && { phase: s.phase, t: s.t, joined: s.joined, purple: s.purple, shot: s.shot && s.shot.goes };
+  return s && { phase: s.phase, t: s.t, joined: s.joined, blue: s.blue, red: s.red, purple: s.purple, shot: s.shot && s.shot.goes };
 };
 
 /** Whole-screen brightness of every step of a ritual: mean luminance, twelve block means, and the share of saturated red. */
@@ -82,6 +83,20 @@ window.__lum = () => {
   }
   return out;
 };
+
+/** Draw the same scene n times, one per animation frame, and report the GPU time of each. */
+window.__still = async (n) => {
+  const out = [];
+  for (let i = 0; i < n + 6; i++) {
+    stage.draw(lastScene, img);
+    await new Promise((r) => requestAnimationFrame(() => r()));
+    if (i >= 6) out.push(stage.stats.lastMs);
+  }
+  return out;
+};
+
+/** Draw the picture with nothing happening on it. */
+window.__empty = () => stage.draw({ t: 0, view, phase: "looking", hands: [], blue: null, red: null, purple: null, joined: 0, aim: null, ready: false, releasable: false, shot: null, happened: [] }, img);
 
 window.__stats = () => stage.stats;
 window.__mem = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);

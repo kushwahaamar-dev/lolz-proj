@@ -16,7 +16,7 @@ export { StageError };
 
 /** Rendering sizes and costs, from cheapest to full. */
 const LEVELS = [
-  { scale: 0.5, bloom: 3, oct: 2, steps: 8, taps: 3, hole: 320 },
+  { scale: 0.4, bloom: 3, oct: 2, steps: 6, taps: 3, hole: 256 },
   { scale: 0.7, bloom: 4, oct: 2, steps: 10, taps: 4, hole: 384 },
   { scale: 1, bloom: 5, oct: 3, steps: 14, taps: 6, hole: 512 },
   { scale: 1, bloom: 6, oct: 4, steps: 20, taps: 8, hole: 512 },
@@ -69,7 +69,7 @@ export function createStage(canvas) {
   let sceneW = 0, sceneH = 0, holeKey = "";
 
   const q = /** @type {WebGLQuery[]} */ ([]);
-  let gpuMs = 0, draws = 0, cooldown = 0, frameGap = 16, lastDraw = 0;
+  let gpuMs = 0, lastMs = 0, draws = 0, cooldown = 0, frameGap = 16, lastDraw = 0;
 
   function makePrograms() {
     return {
@@ -296,7 +296,7 @@ export function createStage(canvas) {
     reset() { look.reset(); clearHole(); },
 
     get lost() { return lost; },
-    get stats() { return { gpuMs, level, width: sceneW, height: sceneH, draws, flashes }; },
+    get stats() { return { gpuMs, lastMs, level, width: sceneW, height: sceneH, draws, flashes }; },
 
     /** Give the graphics memory back. */
     dispose() {
@@ -322,7 +322,7 @@ export function createStage(canvas) {
     const disjoint = gl.getParameter(timer.GPU_DISJOINT_EXT);
     while (q.length && gl.getQueryParameter(q[0], gl.QUERY_RESULT_AVAILABLE)) {
       const x = /** @type {WebGLQuery} */ (q.shift());
-      if (!disjoint) { const ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; gpuMs = gpuMs ? gpuMs + (ms - gpuMs) * 0.12 : ms; }
+      if (!disjoint) { const ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; lastMs = ms; gpuMs = gpuMs ? gpuMs + (ms - gpuMs) * 0.12 : ms; }
       gl.deleteQuery(x);
     }
   }
