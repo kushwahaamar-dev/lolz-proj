@@ -122,7 +122,7 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
   .frame { aspect-ratio: 4 / 3; }
   h1 { font-size: 1.85rem; }
   .lead { font-size: 1.0625rem; margin-bottom: 1em; }
-  .go { display: block; width: 100%; position: sticky; bottom: 12px; z-index: 2; box-shadow: 0 0 0 2px var(--paper), 5px 5px 0 2px var(--pencil-blue), 8px 8px 0 2px var(--pencil-red); }
+  .go { display: block; width: 100%; box-shadow: 0 0 0 2px var(--paper), 5px 5px 0 2px var(--pencil-blue), 8px 8px 0 2px var(--pencil-red); }
 }
 @media (max-width: 880px) {
   .page { grid-template-columns: 1fr; }
