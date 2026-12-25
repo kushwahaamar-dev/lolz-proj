@@ -90,13 +90,13 @@ test("the release has weight below 80 Hz and a body a phone speaker can play", a
   }
 });
 
-test("the release leaves a tail of the room: the mid band is still audible a second later and gone after five", async () => {
+test("the release leaves a tail of the room: the mid band is still audible a second later and nearly gone after three", async () => {
   const { scenes, events } = playScript("mirror", "open-aside");
   const r = await render(scenes);
   const at = /** @type {number} */ (when(events, "release")) / 1000 + 0.02;
   const mid = (/** @type {number} */ t) => 10 * Math.log10(band(mono(r.left, r.right), r.sr, at + t, at + t + 0.6, 200, 3000).energy + 1e-30);
   assert.ok(mid(0) - mid(1.2) < 32, `mid band fell ${(mid(0) - mid(1.2)).toFixed(1)} dB in 1.2 s`);
-  assert.ok(mid(0) - mid(4.4) > 40, `and only ${(mid(0) - mid(4.4)).toFixed(1)} dB in 4.4 s`);
+  assert.ok(mid(0) - mid(2.8) > 40, `and only ${(mid(0) - mid(2.8)).toFixed(1)} dB in 2.8 s`);
 });
 
 test("nothing clips and the loudness is the same in every script", async () => {
