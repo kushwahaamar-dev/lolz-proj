@@ -7,11 +7,11 @@ export class StageError extends Error {
 }
 
 export const VERTEX = `#version 300 es
+layout(location = 0) in vec2 aCorner;
 out vec2 vUv;
 void main() {
-  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-  vUv = p;
-  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+  vUv = aCorner;
+  gl_Position = vec4(aCorner * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
 /** @param {WebGL2RenderingContext} gl @param {string} fragment @param {string} name */

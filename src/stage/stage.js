@@ -38,10 +38,14 @@ export function createStage(canvas) {
   const context = canvas.getContext("webgl2", opts);
   if (!context) throw new StageError("no-webgl2", "This browser has no WebGL 2.");
   const gl = /** @type {WebGL2RenderingContext} */ (context);
-  if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) {
-    throw new StageError("no-float-targets", "This graphics chip cannot draw into float textures.");
+  /** Extensions have to be asked for again on a restored context. */
+  function enable() {
+    if (!gl.getExtension("EXT_color_buffer_float") && !gl.getExtension("EXT_color_buffer_half_float")) {
+      throw new StageError("no-float-targets", "This graphics chip cannot draw into float textures.");
+    }
+    return gl.getExtension("EXT_disjoint_timer_query_webgl2");
   }
-  const timer = gl.getExtension("EXT_disjoint_timer_query_webgl2");
+  let timer = enable();
   const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   const calmByDefault = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -56,6 +60,7 @@ export function createStage(canvas) {
   /** @type {WebGLTexture} */ let picTex;
   /** @type {WebGLTexture} */ let noiseTex;
   /** @type {WebGLVertexArrayObject} */ let vao;
+  /** @type {WebGLBuffer} */ let corners;
   /** @type {ReturnType<typeof target> | null} */ let hole = null;
   /** @type {ReturnType<typeof target> | null} */ let sceneT = null;
   /** @type {ReturnType<typeof target>[]} */ let bloom = [];
@@ -75,8 +80,16 @@ export function createStage(canvas) {
   }
 
   function build() {
+    timer = enable();
+    q.length = 0;
     progs = makePrograms();
     vao = /** @type {WebGLVertexArrayObject} */ (gl.createVertexArray());
+    corners = /** @type {WebGLBuffer} */ (gl.createBuffer());
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 2, 0, 0, 2]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     picTex = /** @type {WebGLTexture} */ (gl.createTexture());
     gl.bindTexture(gl.TEXTURE_2D, picTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([20, 20, 24, 255]));
@@ -291,7 +304,7 @@ export function createStage(canvas) {
       canvas.removeEventListener("webglcontextrestored", onRestored);
       if (!lost) {
         disposeTargets(); for (const p of Object.values(progs)) p.dispose();
-        gl.deleteTexture(picTex); gl.deleteTexture(noiseTex); gl.deleteVertexArray(vao);
+        gl.deleteTexture(picTex); gl.deleteTexture(noiseTex); gl.deleteVertexArray(vao); gl.deleteBuffer(corners);
         for (const x of q) gl.deleteQuery(x);
         gl.getExtension("WEBGL_lose_context")?.loseContext();
       }
