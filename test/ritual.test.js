@@ -1,7 +1,7 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SCRIPTS, scriptedDetections, perform } from "../src/script.js";
+import { SCRIPTS, scriptedDetections, scriptedHands, perform } from "../src/script.js";
 import { createHands } from "../src/hands.js";
 import { createRitual, TIMES } from "../src/ritual.js";
 import { play, playScript, when, without, scaled, first } from "./helpers.js";
@@ -313,5 +313,16 @@ test("every moment a person can see has a phase, and the numbers stay in range",
         assert.equal(s.view, view);
       }
     }
+  }
+});
+
+test("scriptedHands, the front page's source, drives the ritual to the same end as the raw detections do", () => {
+  for (const view of /** @type {View[]} */ (["mirror", "window"])) {
+    const which = view === "mirror" ? "open-at-camera" : "uncross-away";
+    const hands = scriptedHands(view, which), ritual = createRitual(view);
+    /** @type {string[]} */ const got = [];
+    for (let t = 0; t <= 10600; t += 1000 / 60) got.push(...ritual.step(hands(t), t).happened);
+    const ref = playScript(view, which).events.map((e) => e.what);
+    assert.deepEqual(got, ref);
   }
 });
