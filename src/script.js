@@ -171,10 +171,10 @@ function stateAt(keys, t) {
 
 /**
  * Landmarks of one hand at one moment, in view units and in metres.
- * @param {Ready} track @param {number} t @param {View} view @param {number} aspect @param {number} noise
+ * @param {Ready} track @param {number} t @param {View} view @param {number} width @param {number} height @param {number} noise
  * @returns {{ points: import("./types").Point3[]; world: import("./types").Point3[] } | null}
  */
-function handAt(track, t, view, aspect, noise) {
+function handAt(track, t, view, width, height, noise) {
   if (t < track.keys[0].t || track.lost.some(([a, b]) => t >= a && t < b)) return null;
   const { s, params } = stateAt(track.keys, t);
   const r = rng(track.seed);
@@ -209,7 +209,7 @@ function handAt(track, t, view, aspect, noise) {
     z: -(Z - cz) * WORLD_SIZE + gauss(nr) * noise * WORLD_SIZE,
   }));
   const px = points[0].x + (points[9].x - points[0].x) * 0.5, py = points[0].y + (points[9].y - points[0].y) * 0.5;
-  if (px < -0.05 || px > aspect + 0.05 || py < -0.05 || py > 1.05) return null;
+  if (px < -0.05 || px > width + 0.05 || py < -0.05 || py > height + 0.05) return null;
   return { points, world };
 }
 
@@ -253,11 +253,11 @@ function planFor(which) {
 export const MOMENTS = { touch: 3900, held: 4400, release: 5300, end: 10600 };
 
 /**
- * @param {View} view @param {Plan} plan @param {number} aspect
+ * @param {View} view @param {Plan} plan @param {number} width @param {number} height
  * @returns {Track[]}
  */
-function tracksFor(view, plan, aspect) {
-  const cx = aspect / 2;
+function tracksFor(view, plan, width, height) {
+  const cx = width / 2;
   const mirror = view === "mirror";
   const size = mirror ? 0.2 : 0.3;
   const calling = mirror ? "two" : "vee";
@@ -308,28 +308,30 @@ function tracksFor(view, plan, aspect) {
     else left.push({ t: 3000, tip: [cx - 0.4, 0.52], roll: 10 }, { t: 3900, tip: [cx - 0.035, 0.47], roll: 28 }, { t: 4900 }, { t: 5500, tip: [cx - 0.5, 1.5], roll: 6 });
     tracks.push({ side: "left", keys: left, seed: 5 });
   }
+  // heights above were written for a view one unit tall
+  for (const tr of tracks) for (const k of tr.keys) if (k.tip) k.tip = [k.tip[0], k.tip[1] * height];
   return tracks;
 }
 
-/** @param {View} view */
-const defaultAspect = (view) => (view === "mirror" ? 16 / 9 : 9 / 16);
+/** The view's width and height, the short side being 1. @param {View} view @returns {[number, number]} */
+export const defaultSize = (view) => (view === "mirror" ? [16 / 9, 1] : [1, 16 / 9]);
 
 /**
  * Raw detections of hands that follow the given tracks, as the hand model would give them.
  * @param {View} view @param {Track[]} tracks
- * @param {{ aspect?: number; noise?: number; label?: (side: Side, t: number) => Side }} [options]
+ * @param {{ width?: number; height?: number; noise?: number; label?: (side: Side, t: number) => Side }} [options]
  * noise is jitter in hand sizes; label lets a test make the model name the hands wrongly
  * @returns {(t: number) => Detection | null} null when the camera sees no hand
  */
 export function perform(view, tracks, options = {}) {
-  const aspect = options.aspect ?? defaultAspect(view);
+  const [width, height] = [options.width ?? defaultSize(view)[0], options.height ?? defaultSize(view)[1]];
   const noise = options.noise ?? 0;
   /** @type {Ready[]} */
   const ready = tracks.map((tr) => ({ side: tr.side, keys: carry(tr.keys), lost: tr.lost ?? [], seed: tr.seed ?? 1 }));
   return (t) => {
     const hands = [];
     for (const tr of ready) {
-      const h = handAt(tr, t, view, aspect, noise);
+      const h = handAt(tr, t, view, width, height, noise);
       if (h) hands.push({ label: options.label ? options.label(tr.side, t) : tr.side, score: 0.97, points: h.points, world: h.world });
     }
     return hands.length ? { t, hands } : null;
@@ -339,16 +341,16 @@ export function perform(view, tracks, options = {}) {
 /**
  * One of the named scripts as raw detections.
  * @param {View} view @param {string} which one of SCRIPTS[view]
- * @param {{ aspect?: number; noise?: number }} [options]
+ * @param {{ width?: number; height?: number; noise?: number }} [options]
  */
 export function scriptedDetections(view, which, options = {}) {
-  return perform(view, tracksFor(view, planFor(which), options.aspect ?? defaultAspect(view)), options);
+  return perform(view, tracksFor(view, planFor(which), options.width ?? defaultSize(view)[0], options.height ?? defaultSize(view)[1]), options);
 }
 
 /**
  * The same, after hands.js: what the ritual receives. Call it with rising times.
  * @param {View} view @param {string} which one of SCRIPTS[view]
- * @param {{ aspect?: number; noise?: number }} [options]
+ * @param {{ width?: number; height?: number; noise?: number }} [options]
  * @returns {(t: number) => Hand[]}
  */
 export function scriptedHands(view, which, options) {

@@ -263,7 +263,7 @@ test("defect 12: how far apart the hands must be is measured in hand sizes: smal
 
 test("the window view joins by closing the V, and the join runs back when it opens", () => {
   const source = perform("window", [{ side: "right", keys: [
-    { t: 0, pose: "vee", tip: [0.28, 1.5], size: 0.3 }, { t: 900, tip: [0.28, 0.5] }, { t: 2000 },
+    { t: 0, pose: "vee", tip: [0.5, 1.5], size: 0.3 }, { t: 900, tip: [0.5, 0.5] }, { t: 2000 },
     { t: 2600, pose: "half-vee" }, { t: 3400 }, { t: 4000, pose: "vee" }, { t: 5200 },
     { t: 5800, pose: "two" }, { t: 7000 },
   ] }]);

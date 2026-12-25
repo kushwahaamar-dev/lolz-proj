@@ -9,7 +9,7 @@ import { perform } from "../src/script.js";
 
 /** A hand held still. @param {View} view @param {Side} side @param {string} pose @param {Partial<import("../src/script.js").Key>} [at] @param {number} [noise] */
 const still = (view, side, pose, at = {}, noise = 0) =>
-  perform(view, [{ side, keys: [{ t: 0, pose, tip: [view === "mirror" ? 0.9 : 0.28, 0.5], roll: 0, pitch: 0, size: 0.2, ...at }] }], { noise });
+  perform(view, [{ side, keys: [{ t: 0, pose, tip: [view === "mirror" ? 0.9 : 0.5, 0.5], roll: 0, pitch: 0, size: 0.2, ...at }] }], { noise });
 
 /** Runs a source for `ms` at `hz` and returns the last hands. @param {View} view @param {(t: number) => import("../src/types").Detection | null} source */
 function settle(view, source, ms = 600, hz = 30) {

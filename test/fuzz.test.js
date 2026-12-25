@@ -19,7 +19,7 @@ const POSES = ["two", "two", "two", "vee", "crossed", "open", "open", "fist", "t
 
 /** A random performance: hands that mostly try to do the ritual, badly. @param {View} view @param {() => number} r */
 function randomTracks(view, r) {
-  const cx = view === "mirror" ? 0.89 : 0.28;
+  const cx = view === "mirror" ? 0.89 : 0.5;
   const size = view === "mirror" ? 0.2 : 0.3;
   const touching = r() < 0.6;
   /** @type {import("../src/script.js").Track[]} */
