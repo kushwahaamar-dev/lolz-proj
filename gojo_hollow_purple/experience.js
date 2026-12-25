@@ -569,6 +569,7 @@ $('startBtn').onclick=async()=>{
 };
 $('exitBtn').onclick=exitSession;
 window.addEventListener('pagehide',()=>{attempt++;running=false;cancelAnimationFrame(raf);stopCamera();});
+window.addEventListener('pageshow',e=>{if(e.persisted)exitSession();});
 document.addEventListener('visibilitychange',()=>{lastTime=performance.now()/1000;if(document.hidden&&running)resetTechnique();});
 
 function aimTarget(origin){

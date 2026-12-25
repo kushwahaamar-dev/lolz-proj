@@ -282,19 +282,7 @@ class HUD:
             TechniqueState.COOLDOWN: "",
         }
 
-        jp_text = {
-            TechniqueState.IDLE: "",
-            TechniqueState.BLUE_ONLY: "術式順転「蒼」",
-            TechniqueState.RED_ONLY: "術式反転「赫」",
-            TechniqueState.BOTH_ACTIVE: "無下限呪術",
-            TechniqueState.MERGING: "虚式...",
-            TechniqueState.CHARGING: "虚式「茈」",
-            TechniqueState.SHOOTING: "虚式「茈」",
-            TechniqueState.COOLDOWN: "",
-        }
-
         text = technique_text.get(state, "")
-        jp = jp_text.get(state, "")
 
         if text:
             font = cv2.FONT_HERSHEY_SIMPLEX
@@ -321,11 +309,6 @@ class HUD:
 
             cv2.putText(frame, text, (tx + 2, ty + 2), font, scale, (0, 0, 0), thickness + 2)
             cv2.putText(frame, text, (tx, ty), font, scale, color, thickness)
-
-            if jp:
-                jp_size = cv2.getTextSize(jp, font, scale * 0.7, thickness)[0]
-                jx = (w - jp_size[0]) // 2
-                cv2.putText(frame, jp, (jx, ty + 40), font, scale * 0.7, color, thickness - 1)
 
         if state == TechniqueState.CHARGING and charge_pct > 0:
             bar_w = 300
@@ -497,13 +480,14 @@ class HollowPurpleApp:
             is_open = self.hand_analyzer.is_hand_open(lm)
             palm_size = self.hand_analyzer.get_palm_size(lm, w, h)
 
-            # MediaPipe mirrors: "Left" in results = user's left hand (mirrored view)
-            if label == "Right":  # mirrored → user's left hand
+            # The frame is already flipped before MediaPipe sees it, so its
+            # labels name the user's real hands.
+            if label == "Left":
                 self.left_palm = palm
                 self.left_tips = tips
                 self.left_open = is_open
                 self.left_palm_size = palm_size
-            else:  # "Left" in results → user's right hand
+            else:
                 self.right_palm = palm
                 self.right_tips = tips
                 self.right_open = is_open
@@ -600,10 +584,16 @@ class HollowPurpleApp:
             cx = (self.left_palm[0] + self.right_palm[0]) // 2
             cy = (self.left_palm[1] + self.right_palm[1]) // 2
             self.beam_origin = (cx, cy)
-            self.beam_angle = 0
         else:
             self.beam_origin = self.merge_center
-            self.beam_angle = 0
+
+        self.beam_angle = 0.0
+        if self.right_palm and self.right_tips:
+            # aim along the right hand, palm to index fingertip
+            tip = self.right_tips[1]
+            dx, dy = tip[0] - self.right_palm[0], tip[1] - self.right_palm[1]
+            if dx or dy:
+                self.beam_angle = math.atan2(dy, dx)
 
         self.particles.emit_destruction_burst(self.beam_origin[0], self.beam_origin[1], 200)
 
