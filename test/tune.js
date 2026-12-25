@@ -9,10 +9,10 @@ const row = (/** @type {string} */ name, /** @type {ReturnType<typeof measure>} 
   console.log(name.padEnd(26), `jitter ${m.jitter.toFixed(4)}  lag ${String(m.lag).padStart(3)} ms  sweep kept ${m.sweep.toFixed(3)}  flick kept ${m.flick.toFixed(3)}`);
 
 for (const hz of [30, 60]) {
-  console.log(`--- ${hz} Hz, raw jitter 0.0200 hand sizes`);
+  console.log(`--- ${hz} Hz, raw jitter 0.0085 hand sizes`);
   row("no filter", measure(() => ({ next: (v) => v }), hz));
   row("fixed alpha 0.25", measure(() => ema(0.25), hz));
   row("fixed alpha 0.5", measure(() => ema(0.5), hz));
-  for (const minCutoff of [0.8, 1.2, 1.7, 2.5])
-    for (const beta of [0.2, 0.6, 1.2, 2.5]) row(`1 Euro ${minCutoff} Hz, beta ${beta}`, run(hz, { minCutoff, beta }));
+  for (const minCutoff of [0.2, 0.3, 0.5, 1, 2])
+    for (const beta of [0.6, 1, 1.5, 2.5]) row(`1 Euro ${minCutoff} Hz, beta ${beta}`, run(hz, { minCutoff, beta }));
 }

@@ -1,7 +1,7 @@
 // @ts-check
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHands, GRACE } from "../src/hands.js";
+import { createHands, LIMITS } from "../src/hands.js";
 import { perform } from "../src/script.js";
 
 /** @typedef {import("../src/types").View} View */
@@ -107,7 +107,7 @@ test("a lost frame changes nothing; a hand lost longer than the grace is gone", 
   for (let t = 33; t <= 600; t += 33) { out = hands.update(source(t), t); seen = t; }
   const { pose, palm } = out[0];
   let t = seen + 33;
-  for (; t - seen <= GRACE; t += 33) {
+  for (; t - seen <= LIMITS.grace; t += 33) {
     const [h] = hands.update(null, t);
     assert.equal(h.pose, pose);
     assert.deepEqual(h.palm, palm);

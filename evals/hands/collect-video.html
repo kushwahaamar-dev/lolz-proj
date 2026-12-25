@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>collect video</title>
+<script type="module">
+// Runs the real hand model in VIDEO mode, the way the page uses it, over a file of concatenated JPEG frames.
+// Query: root, model, file (the .mjpeg), fps, delegate.
+const q = new URLSearchParams(location.search);
+const root = q.get("root"), fps = Number(q.get("fps") ?? 30);
+const out = { frames: [] };
+const round = (/** @type {number} */ v) => Math.round(v * 10000) / 10000;
+(async () => {
+  try {
+    const mp = await import(`${root}/vision_bundle.mjs`);
+    const fileset = await mp.FilesetResolver.forVisionTasks(`${root}/wasm`, false);
+    const hl = await mp.HandLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: q.get("model"), delegate: q.get("delegate") ?? "GPU" },
+      runningMode: "VIDEO", numHands: 2,
+    });
+    const bytes = new Uint8Array(await (await fetch(q.get("file"))).arrayBuffer());
+    const starts = [];
+    for (let i = 0; i + 1 < bytes.length; i++) if (bytes[i] === 0xff && bytes[i + 1] === 0xd8) starts.push(i);
+    for (let k = 0; k < starts.length; k++) {
+      const jpg = bytes.subarray(starts[k], starts[k + 1] ?? bytes.length);
+      const bmp = await createImageBitmap(new Blob([jpg], { type: "image/jpeg" }));
+      const r = hl.detectForVideo(bmp, Math.round(k * 1000 / fps) + 1);
+      out.size ??= [bmp.width, bmp.height];
+      out.frames.push(r.landmarks.map((m, h) => ({
+        l: r.handedness[h][0].categoryName[0], s: round(r.handedness[h][0].score),
+        p: m.map((p) => [round(p.x), round(p.y), round(p.z)]), w: r.worldLandmarks[h].map((p) => [round(p.x), round(p.y), round(p.z)]),
+      })));
+      bmp.close();
+    }
+  } catch (e) { out.error = String(e && e.stack || e); }
+  window.__out = out; document.title = "done";
+})();
+</script>

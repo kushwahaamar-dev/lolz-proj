@@ -23,9 +23,9 @@ function noise(seed = 7) {
 
 /**
  * @param {() => { next(v: number, t: number, scale: number): number }} make a new filter
- * @param {number} hz camera rate @param {number} sigma jitter of the raw value, in hand sizes
+ * @param {number} hz camera rate @param {number} sigma jitter of the raw value, in hand sizes (0.0085 is the median measured on real video, evals/hands/README.md)
  */
-export function measure(make, hz, sigma = 0.02) {
+export function measure(make, hz, sigma = 0.0085) {
   const dt = 1000 / hz, g = noise();
   const clean = make(), noisy = make();
   let jitter = 0, n = 0, pathF = 0, pathT = 0, prevF = 0, prevT = 0, flick = 0;

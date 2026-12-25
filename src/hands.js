@@ -9,14 +9,13 @@
 /** @typedef {import("./types").Side} Side */
 /** @typedef {import("./types").View} View */
 
-/** How long a hand is kept, frozen, after the camera stops seeing it. */
-export const GRACE = 200;
+/** Milliseconds: how long a hand is kept, frozen, after the camera stops seeing it, how long a new pose must last to be reported, and the time constant of the smoothing on the crossed and V measures. An object so the evals can sweep them. */
+export const LIMITS = { grace: 300, debounce: 50, settle: 80 };
 const FORGET = 700;       // how long a side remembers where its hand was
 const MIN_SCORE = 0.4;
-const POSE_DEBOUNCE = 50; // a new pose must last this long to be reported
 
-/** One Euro filter settings, tuned in test/filter.test.js. Speed is in hand sizes per second. */
-export const FILTER = { minCutoff: 1, beta: 1, derivativeCutoff: 2 };
+/** One Euro filter settings, read from the table that test/tune.js prints for the jitter measured in evals/hands. Speed is in hand sizes per second. */
+export const FILTER = { minCutoff: 0.3, beta: 1.5, derivativeCutoff: 2 };
 
 // Finger bones in the model's numbering: knuckle, two joints, tip.
 const FINGERS = /** @type {const} */ ({
@@ -25,9 +24,25 @@ const FINGERS = /** @type {const} */ ({
 // A finger counts as straight when tip-to-knuckle is this much of the bone length. Entering needs more than leaving.
 export const STRAIGHT = { enter: 0.9, leave: 0.78, thumbEnter: 0.88, thumbLeave: 0.76 };
 // Gap between the two fingertips divided by the gap between their knuckles.
-export const VEE = { enter: 1.45, leave: 1.15 };
-// Sideways offset of middle tip from index tip, in knuckle gaps. Negative means the fingers are crossed.
-export const CROSS = { enter: -0.25, leave: 0.1 };
+export const VEE = { enter: 1.75, leave: 1.45 };
+// Crossed fingers: a weighted sum of how far the middle finger sits to the side of the index at its tip, last joint and
+// middle joint (knuckle gaps), and of the gap between the tips. Fitted on real hands in evals/hands, entering needs more than leaving.
+// An open hand keeps the thumb tip this many knuckle gaps from the index tip. The OK sign and a loose curl do not.
+export const OPEN_THUMB_GAP = 2.5;
+export const CROSS = { bias: 6.72, tip: -3.01, dip: -3.22, pip: -5.81, gap: 2.09, enter: 0.93, leave: -0.07 };
+
+/**
+ * How the index and middle fingers lie against each other, in knuckle gaps: sideways offset of the middle finger from the
+ * index at the tip, last joint and middle joint, the distance between the two tips, and the distance from thumb tip to
+ * index tip.
+ * @param {Point3[]} g
+ */
+export function spread(g) {
+  const knuckle = dist3(g[5], g[9]) || 1e-6;
+  const ux = (g[9].x - g[5].x) / knuckle, uy = (g[9].y - g[5].y) / knuckle, uz = (g[9].z - g[5].z) / knuckle;
+  const side = (/** @type {number} */ a, /** @type {number} */ b) => ((g[b].x - g[a].x) * ux + (g[b].y - g[a].y) * uy + (g[b].z - g[a].z) * uz) / knuckle;
+  return { tip: side(8, 12), dip: side(7, 11), pip: side(6, 10), gap: dist3(g[8], g[12]) / knuckle, thumb: dist3(g[4], g[8]) / knuckle };
+}
 
 /** @param {number} dt seconds @param {number} cutoff Hz */
 const alpha = (dt, cutoff) => 1 / (1 + 1 / (2 * Math.PI * cutoff) / dt);
@@ -73,6 +88,7 @@ const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
  * @property {Record<keyof typeof FINGERS, boolean>} straight
  * @property {boolean} vee
  * @property {boolean} crossed
+ * @property {{ cross: number; gap: number; t: number }} measure smoothed crossing score and tip gap
  * @property {Pose} pose reported pose
  * @property {Pose} candidate
  * @property {number} candidateSince
@@ -84,7 +100,7 @@ const makeSlot = (side) => ({
   side, live: false, seen: -1e9, last: { x: 0, y: 0 },
   points: Array.from({ length: 21 }, makeBank), world: Array.from({ length: 21 }, makeBank),
   straight: { thumb: false, index: false, middle: false, ring: false, little: false },
-  vee: false, crossed: false, pose: "other", candidate: "other", candidateSince: 0, hand: null, aim: { x: 0, y: -1, z: 0 },
+  vee: false, crossed: false, measure: { cross: 0, gap: 0, t: -1 }, pose: "other", candidate: "other", candidateSince: 0, hand: null, aim: { x: 0, y: -1, z: 0 },
 });
 
 /** @param {Slot} s */
@@ -92,7 +108,7 @@ const forget = (s) => {
   s.live = false;
   for (const b of [...s.points, ...s.world]) { b.x.reset(); b.y.reset(); b.z.reset(); }
   s.straight = { thumb: false, index: false, middle: false, ring: false, little: false };
-  s.vee = false; s.crossed = false; s.pose = "other"; s.candidate = "other";
+  s.vee = false; s.crossed = false; s.measure.t = -1; s.pose = "other"; s.candidate = "other";
 };
 
 /**
@@ -151,7 +167,7 @@ export function createHands(view) {
 
   /** @param {Slot} s @param {Detection["hands"][number]} d @param {number} t @returns {Hand} */
   function follow(s, d, t) {
-    if (!s.live || t - s.seen > GRACE + 100) forget(s);
+    if (!s.live || t - s.seen > LIMITS.grace + 100) forget(s);
     s.live = true;
     const rawSize = dist2(d.points[0], d.points[9]) || 0.1;
     const useWorld = d.world.length === 21;
@@ -178,22 +194,26 @@ export function createHands(view) {
       const th = k === "thumb" ? [STRAIGHT.thumbEnter, STRAIGHT.thumbLeave] : [STRAIGHT.enter, STRAIGHT.leave];
       s.straight[k] = ratio >= th[s.straight[k] ? 1 : 0];
     }
-    // Two fingertips against two knuckles, in 3D when the model gave metres.
-    const knuckle = dist3(geo[5], geo[9]) || 1e-6;
-    const gap = dist3(geo[8], geo[12]) / knuckle;
-    const ux = (geo[9].x - geo[5].x) / knuckle, uy = (geo[9].y - geo[5].y) / knuckle, uz = (geo[9].z - geo[5].z) / knuckle;
-    const across = ((geo[12].x - geo[8].x) * ux + (geo[12].y - geo[8].y) * uy + (geo[12].z - geo[8].z) * uz) / knuckle;
-    s.vee = gap >= VEE[s.vee ? "leave" : "enter"];
-    s.crossed = across <= CROSS[s.crossed ? "leave" : "enter"];
+    // Where the fingers cross or part is read from the picture, where it can be seen. The straightness of a finger uses
+    // metres when the model gave them.
+    const f = spread(pts);
+    const c = CROSS;
+    const raw = c.bias + c.tip * f.tip + c.dip * f.dip + c.pip * f.pip + c.gap * f.gap;
+    // one picture of two fingers is a noisy thing to decide on, so the two measures that pick the pose are smoothed
+    const m = s.measure;
+    const k = m.t < 0 ? 1 : 1 - Math.exp(-(t - m.t) / LIMITS.settle);
+    m.cross += k * (raw - m.cross); m.gap += k * (f.gap - m.gap); m.t = t;
+    s.vee = m.gap >= VEE[s.vee ? "leave" : "enter"];
+    s.crossed = m.cross >= c[s.crossed ? "leave" : "enter"];
 
     const st = s.straight;
     /** @type {Pose} */
     let pose = "other";
     if (st.index && st.middle && !st.ring && !st.little) pose = s.crossed ? "crossed" : s.vee ? "vee" : "two";
-    else if (st.index && st.middle && st.ring && st.little) pose = "open";
+    else if (st.index && st.middle && st.ring && st.little && f.thumb >= OPEN_THUMB_GAP) pose = "open";
     if (!s.hand) { s.pose = pose; s.candidate = pose; s.candidateSince = t; }
     else if (pose !== s.candidate) { s.candidate = pose; s.candidateSince = t; }
-    if (s.candidate !== s.pose && t - s.candidateSince >= POSE_DEBOUNCE) s.pose = s.candidate;
+    if (s.candidate !== s.pose && t - s.candidateSince >= LIMITS.debounce) s.pose = s.candidate;
 
     const size = dist2(pts[0], pts[9]);
     s.aim = aimOf(pts, geo, metric, s.aim);
@@ -215,7 +235,7 @@ export function createHands(view) {
       slots.forEach((s, i) => {
         const d = chosen[i];
         if (d) s.hand = follow(s, d, t);
-        else if (s.hand && t - s.seen <= GRACE) s.hand = { ...s.hand, unseen: t - s.seen };
+        else if (s.hand && t - s.seen <= LIMITS.grace) s.hand = { ...s.hand, unseen: t - s.seen };
         else { s.hand = null; if (s.live) forget(s); }
         if (s.hand) out.push(s.hand);
       });

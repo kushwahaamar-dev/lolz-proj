@@ -24,7 +24,7 @@ test("it beats the fixed-alpha smoothing of the old prototype on lag and motion 
 });
 
 test("the settings in use are the ones the table in test/tune.js was read from", () => {
-  assert.deepEqual(FILTER, { minCutoff: 1, beta: 1, derivativeCutoff: 2 });
+  assert.deepEqual(FILTER, { minCutoff: 0.3, beta: 1.5, derivativeCutoff: 2 });
 });
 
 test("a hand twice as far away is filtered the same: speed is in hand sizes", () => {
