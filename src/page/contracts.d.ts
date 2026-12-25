@@ -1,18 +1,17 @@
 import type { Detection, Scene, View } from "../types";
 
-/** What the page expects of the parts other people write. Their files are loaded by main.js. */
+/** What the page needs from the parts other people wrote. The files themselves are the truth; this is what main.js uses. */
 export interface Tracker {
-  load(progress: (fraction: number) => void): Promise<void>;
-  detect(video: HTMLVideoElement, t: number): Promise<Detection | null> | Detection | null;
+  load(progress: (fraction: number, stage?: "download" | "warm-up") => void): Promise<void>;
+  /** undefined: nothing new to say. null: the model looked and saw no hands. */
+  detect(video: HTMLVideoElement, t: number): Promise<Detection | null | undefined> | Detection | null | undefined;
   close(): void;
 }
 export interface Stage {
-  draw(scene: Scene, picture: CanvasImageSource): void;
+  draw(scene: Scene, picture: CanvasImageSource): unknown;
   resize(): void;
   set(options: { flashes?: boolean; quality?: "auto" | 0 | 1 | 2 | 3 }): void;
-  /** Forget holes and flashes, for when the clock jumped. */
   reset?(): void;
-  /** Give the graphics memory back. */
   dispose?(): void;
 }
 export interface Sound {
@@ -23,13 +22,17 @@ export interface Sound {
   stream: MediaStream | null;
 }
 export interface Take {
-  begin(): void;
-  end(): Promise<Blob>;
+  begin(): boolean | void;
+  end(): Promise<Blob | null>;
   drop(): void;
+  forget(): void;
+  save(): Promise<"shared" | "downloaded" | "cancelled" | "nothing">;
+  readonly supported: boolean;
+  readonly last: { url: string } | null;
 }
 export interface Parts {
   createTracker(view: View): Tracker;
   createStage(canvas: HTMLCanvasElement): Stage;
   createSound(): Sound;
-  createTake(canvas: HTMLCanvasElement, stream: MediaStream | null): Take;
+  createTake(canvas: HTMLCanvasElement, sound: MediaStream | null): Take;
 }

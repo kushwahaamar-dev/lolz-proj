@@ -16,7 +16,7 @@ How the drawing is made, in `src/page/`:
 - `burn.js` makes the torn outline of the hole as a CSS `clip-path`, and draws the charred edge.
 - `timesheet.js` writes the time sheet from the same take.
 
-During a session the picture is drawn by `src/stage/`, the sound by `src/sound.js`, and the hand model by `src/tracker.js`. `src/main.js` loads each of them if its file exists and uses a small stand-in from `src/page/standins.js` if not. The stand-in tracker can play a script: add `?demo=uncross-aside` to the address.
+During a session the picture is drawn by `src/stage/`, the sound by `src/sound.js`, the hand model by `src/tracker.js` and the saved video by `src/take.js`. `src/main.js` loads them when the person first goes near the button, so the sound can start inside the click. `src/page/demo.js` lets the address replace the hand tracker with a script, so the page can be tried without hands.
 
 ## Run it
 
@@ -26,7 +26,7 @@ During a session the picture is drawn by `src/stage/`, the sound by `src/sound.j
 
 Camera access needs `https`, or `localhost` / `127.0.0.1`.
 
-Useful addresses: `?still=1&step=98` shows one step of the front page drawing with nothing moving (steps are 1/24 s). `?demo=uncross-aside`, `?demo=open-at-camera` and the other names in `SCRIPTS` (src/script.js) make the stand-in tracker see those hands. `?fail=load` and `?fail=detect` make the stand-in tracker fail so the failure messages can be seen.
+Useful addresses: `?still=1&step=98` shows one step of the front page drawing with nothing moving (steps are 1/24 s). `?demo=uncross-aside`, `?demo=open-at-camera` and the other names in `SCRIPTS` (src/script.js) make the page see those hands. `?fail=load` and `?fail=detect` make the tracker fail so the failure messages can be seen.
 
 ## Check it
 

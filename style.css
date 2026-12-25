@@ -69,7 +69,9 @@ button, input { font: inherit; color: inherit; }
 .words { min-width: 0; }
 h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.12; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
 .lead { margin: 0 0 1.3em; font-size: clamp(1.1rem, 1.5vw, 1.35rem); max-width: 34em; }
-.start { display: grid; gap: 0.9em; justify-items: start; }
+.start { display: contents; }
+.words > .start > * { margin-bottom: 0.9em; }
+.words > .start > .go { margin-bottom: 1.1em; }
 .go {
   appearance: none; cursor: pointer; min-height: 64px; padding: 0.55em 1.6em; font-size: 1.5rem; font-weight: 700;
   color: #fff; background: var(--graphite); border: 0; border-radius: 3px;
@@ -80,7 +82,7 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 .go:active { transform: translate(5px, 5px); box-shadow: 0 0 0 var(--pencil-blue), 0 0 0 var(--pencil-red); }
 .go[disabled] { cursor: progress; }
 .go[disabled] { opacity: 0.75; }
-.fine { margin: 0; max-width: 36em; font-size: 1rem; }
+.fine { max-width: 36em; font-size: 1rem; }
 .switches { display: flex; flex-wrap: wrap; gap: 0.5em 1.4em; align-items: center; }
 .switch { display: inline-flex; align-items: center; gap: 0.5em; min-height: 44px; cursor: pointer; }
 .switch input { width: 22px; height: 22px; accent-color: var(--graphite); margin: 0; }
@@ -89,7 +91,7 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 .notice { margin: 1.6em 0 0; font-size: 0.9375rem; max-width: 40em; border-top: 1px solid var(--sheet-line); padding-top: 0.8em; }
 .notice a { color: inherit; text-underline-offset: 3px; }
 
-.cameras { display: none; margin: 0; padding: 0; border: 0; gap: 8px; width: 100%; }
+.cameras { display: none; padding: 0; border: 0; gap: 8px; width: 100%; min-width: 0; }
 .cameras legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
 .choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid var(--graphite); border-radius: 3px; cursor: pointer; min-height: 56px; }
 .choice input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--graphite); flex: none; }
@@ -120,8 +122,7 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
   .frame { aspect-ratio: 4 / 3; }
   h1 { font-size: 1.85rem; }
   .lead { font-size: 1.0625rem; margin-bottom: 1em; }
-  .go { width: 100%; position: sticky; bottom: 12px; z-index: 2; box-shadow: 0 0 0 2px var(--paper), 5px 5px 0 2px var(--pencil-blue), 8px 8px 0 2px var(--pencil-red); }
-  .start { justify-items: stretch; }
+  .go { display: block; width: 100%; position: sticky; bottom: 12px; z-index: 2; box-shadow: 0 0 0 2px var(--paper), 5px 5px 0 2px var(--pencil-blue), 8px 8px 0 2px var(--pencil-red); }
 }
 @media (max-width: 880px) {
   .page { grid-template-columns: 1fr; }
