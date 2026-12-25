@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>take, recorded in the browser</title>
+<body style="margin:0;background:#000">
+<script type="module">
+import { createTake, pickType } from "../src/take.js";
+import { createSound } from "../src/sound.js";
+import { playScript } from "./helpers.js";
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const b64 = async (blob) => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+const { scenes } = playScript("mirror", "uncross-aside");
+
+/** A canvas that shows time as a colour (hue = 0.075 degrees a millisecond) and as digits. */
+function stage(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h; c.style.width = "320px";
+  document.body.append(c);
+  const g = c.getContext("2d");
+  const t0 = performance.now();
+  let on = true;
+  const draw = () => {
+    if (!on) return;
+    const t = performance.now() - t0;
+    g.fillStyle = `hsl(${t * 0.075 % 360} 80% 45%)`; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#fff"; g.font = `${h / 5}px sans-serif`; g.fillText((t / 1000).toFixed(2) + " s", 20, h / 3);
+    g.beginPath(); g.arc(w / 2 + Math.sin(t / 300) * w / 4, h * 0.7, h / 8, 0, 7); g.fill();
+    requestAnimationFrame(draw);
+  };
+  draw();
+  return { c, stop: () => { on = false; c.remove(); } };
+}
+
+/** Reads back the hue of a played-back frame, which says where in the take it was taken. */
+async function hueAt(url, seconds) {
+  const v = document.createElement("video");
+  v.src = url; v.muted = true; v.playsInline = true;
+  await new Promise((r, j) => { v.onloadedmetadata = r; v.onerror = () => j(new Error("video error " + v.error?.code)); });
+  const out = { duration: v.duration, finite: Number.isFinite(v.duration), seekable: v.seekable.length ? [v.seekable.start(0), v.seekable.end(0)] : null, size: [v.videoWidth, v.videoHeight] };
+  if (!Number.isFinite(v.duration)) return out;
+  const c = document.createElement("canvas"); c.width = 16; c.height = 16;
+  const g = c.getContext("2d");
+  out.hues = [];
+  for (const s of seconds) {
+    v.currentTime = s;
+    await new Promise((r) => { v.onseeked = r; });
+    await wait(60);
+    g.drawImage(v, 0, 0, v.videoWidth, v.videoHeight, 0, 0, 16, 16);
+    const [r, gg, b] = g.getImageData(1, 14, 1, 1).data;
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn;
+    let h = d === 0 ? 0 : mx === r ? ((gg - b) / d) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4;
+    h = ((h * 60) + 360) % 360;
+    out.hues.push({ asked: s, shownMs: Math.round(h / 0.075), currentTime: v.currentTime });
+  }
+  v.removeAttribute("src"); v.load();
+  return out;
+}
+
+async function run(sound, take, ms) {
+  const began = performance.now();
+  let i = 0;
+  while (performance.now() - began < ms) { const now = performance.now() - began; while (i < scenes.length && scenes[i].t <= now) sound.follow(scenes[i++]); await wait(16); }
+}
+
+window.scenario = {
+  /** one take, played back and looked at */
+  async basic(seconds = 3, w = 640, h = 360) {
+    const sound = createSound(); sound.start();
+    const s = stage(w, h);
+    const take = createTake(s.c, sound.stream);
+    const r = { supported: take.supported, picked: pickType() };
+    take.begin();
+    await run(sound, take, seconds * 1000);
+    const blob = await take.end();
+    const last = take.last;
+    r.fileName = last.name; r.type = last.type; r.seconds = last.seconds; r.size = blob.size; r.blobType = blob.type;
+    r.playback = await hueAt(last.url, [0.3, 1.2, 2.2, Math.max(seconds - 0.4, 0.5)]);
+    r.b64 = await b64(blob);
+    take.forget(); sound.stop(); s.stop();
+    return r;
+  },
+  /** cancelled and replaced takes */
+  async keeping() {
+    const sound = createSound(); sound.start();
+    const s = stage(480, 270);
+    const take = createTake(s.c, sound.stream);
+    const alive = async (url) => { try { return (await fetch(url)).ok; } catch { return false; } };
+    const r = {};
+    take.begin(); await run(sound, take, 1200); await take.end();
+    const first = take.last; r.firstKept = !!first; r.firstAlive = await alive(first.url);
+    take.begin(); await run(sound, take, 800); take.drop(); await wait(300);
+    r.afterCancelSame = take.last === first; r.afterCancelAlive = await alive(first.url);
+    take.begin(); await run(sound, take, 300); take.begin(); await run(sound, take, 900);   // a second begin throws the running one away
+    r.endGaveBlob = (await take.end()) !== null; r.endTwiceNull = (await take.end()) === null;
+    let second = take.last;
+    r.replaced = second !== first; r.oldUrlRevoked = !(await alive(first.url)); r.newAlive = await alive(second.url);
+    const ref = new WeakRef(second.blob), secondUrl = second.url;
+    second = null;
+    take.forget(); r.lastAfterForget = take.last; r.urlRevoked = !(await alive(secondUrl));
+    await wait(500); if (typeof gc === "function") { gc(); await wait(300); gc(); await wait(300); r.blobCollected = ref.deref() === undefined; }
+    sound.stop(); s.stop();
+    return r;
+  },
+};
+window.ready = true;
+</script>
