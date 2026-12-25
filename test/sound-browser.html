@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>sound, rendered in the browser</title>
+<script type="module">
+import { playScript } from "./helpers.js";
+import { createVoices, createMix } from "../src/sound.js";
+
+const b64 = (f) => { let s = ""; const u = new Uint8Array(f.buffer); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+
+/** Renders one scripted run with the browser's own Web Audio. */
+window.renderRun = async (view, script, sr = 48000) => {
+  const { scenes, events } = playScript(view, script);
+  const ctx = new OfflineAudioContext(2, Math.ceil((scenes.at(-1).t / 1000 + 4) * sr), sr);
+  const mix = createMix(ctx, ctx.destination);
+  mix.open(0);
+  const voices = createVoices(ctx, mix.input);
+  for (const s of scenes) voices.follow(s, s.t / 1000 + 0.02);
+  const began = performance.now();
+  const buf = await ctx.startRendering();
+  return { sr, took: (performance.now() - began) / 1000, seconds: buf.duration, left: b64(buf.getChannelData(0)), right: b64(buf.getChannelData(1)), events: events.map((e) => ({ at: e.t / 1000 + 0.02, what: e.what })) };
+};
+window.ready = true;
+</script>
