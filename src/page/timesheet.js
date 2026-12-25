@@ -3,7 +3,7 @@
 // drawn as a line. It is filled in from the take the engine just made.
 
 import { pencil } from "./pencil.js";
-import { FPS, stamp } from "./run.js";
+import { FPS } from "./run.js";
 
 /** @typedef {import("./run.js").Run} Run */
 /** @typedef {import("../types").Scene} Scene */
@@ -88,10 +88,9 @@ export function drawSheet(ctx, w, h, dpr, run, cells, step, pal) {
       const v = cells[c][n];
       const colour = c === 0 ? pal.blue : c === 1 ? pal.red : pal.violet;
       ctx.fillStyle = colour; ctx.strokeStyle = colour; ctx.textAlign = "center";
-      if (v === "x") { ctx.fillText("×", x + COLS[c].w / 2, y + ROW / 2); }
-      else if (v === "-" || v === "xx") {
-        if (v === "-" && cells[c][n - 1] !== "x" ) { ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + COLS[c].w / 2, y); ctx.lineTo(x + COLS[c].w / 2, y + ROW); ctx.stroke(); }
-      } else if (v) ctx.fillText(v, x + COLS[c].w / 2, y + ROW / 2);
+      if (v === "x") ctx.fillText("×", x + COLS[c].w / 2, y + ROW / 2);
+      else if (v === "-") { ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + COLS[c].w / 2, y); ctx.lineTo(x + COLS[c].w / 2, y + ROW); ctx.stroke(); }
+      else if (v && v !== "xx") ctx.fillText(v, x + COLS[c].w / 2, y + ROW / 2);
       x += COLS[c].w;
     }
     const note = notes(run, n);
@@ -105,5 +104,4 @@ export function drawSheet(ctx, w, h, dpr, run, cells, step, pal) {
   // a red pencil box round the row being shown
   const y = top, box = [{ x: x0 - 1, y: y - 1 }, { x: w - 3, y: y - 1.5 }, { x: w - 3, y: y + ROW + 1 }, { x: x0 - 1.5, y: y + ROW + 1.5 }, { x: x0 - 1, y: y - 2 }];
   pencil(ctx, box, { key: 77, boil: step % 3, color: pal.red, width: 1.8, alpha: 0.9, amp: 0.8 });
-  void stamp;
 }

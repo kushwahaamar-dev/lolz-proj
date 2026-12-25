@@ -12,8 +12,11 @@ export const standins = {
     const demo = new URLSearchParams(location.search).get("demo");
     let t0 = 0;
     return {
-      async load(progress) { for (let i = 1; i <= 5; i++) { await new Promise((r) => setTimeout(r, 60)); progress(i / 5); } },
+      async load(progress) {
+        if (new URLSearchParams(location.search).get("fail") === "load") throw new Error("download failed");
+        for (let i = 1; i <= 5; i++) { await new Promise((r) => setTimeout(r, 60)); progress(i / 5); } },
       detect(_video, t) {
+        if (new URLSearchParams(location.search).get("fail") === "detect") throw new Error("model crashed");
         if (!demo) return null;
         if (!t0) t0 = t;
         return scriptedDetections(view, demo)(t - t0);

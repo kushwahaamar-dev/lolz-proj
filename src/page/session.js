@@ -33,8 +33,10 @@ function h(tag, attrs = {}, kids = []) {
 export function createSession(root, say, on) {
   const stagehost = h("div", { class: "stagehost" });
 
-  const soundBtn = h("button", { type: "button", class: "chip", "aria-pressed": "true" }, ["Sound on"]);
-  const flashBtn = h("button", { type: "button", class: "chip", "aria-pressed": "true" }, ["Flash on"]);
+  const soundState = h("span", { class: "state", "aria-hidden": "true" }, ["on"]);
+  const flashState = h("span", { class: "state", "aria-hidden": "true" }, ["on"]);
+  const soundBtn = h("button", { type: "button", class: "chip", "aria-pressed": "true" }, ["Sound ", soundState]);
+  const flashBtn = h("button", { type: "button", class: "chip", "aria-pressed": "true" }, ["Flash ", flashState]);
   const leaveBtn = h("button", { type: "button", class: "chip leave" }, ["Leave"]);
   const bar = h("div", { class: "bar" }, [soundBtn, flashBtn, leaveBtn]);
 
@@ -57,14 +59,20 @@ export function createSession(root, say, on) {
   document.body.append(problemBox);
 
   let sound = true, flash = true;
-  let shown = "", pending = "", since = 0, lostAt = -Infinity;
+  let shown = "", pending = "", since = 0, lostAt = -Infinity, noticeUntil = 0;
   /** @type {HTMLElement | null} */ let back = null;
 
   /** @param {string} text */
   function speak(text) { if (say.textContent !== text) say.textContent = text; }
 
-  soundBtn.onclick = () => { sound = !sound; soundBtn.setAttribute("aria-pressed", String(sound)); soundBtn.textContent = sound ? "Sound on" : "Sound off"; on.sound(sound); };
-  flashBtn.onclick = () => { flash = !flash; flashBtn.setAttribute("aria-pressed", String(flash)); flashBtn.textContent = flash ? "Flash on" : "Flash off"; on.flash(flash); };
+  /** @param {boolean} s @param {boolean} f */
+  function showSwitches(s, f) {
+    sound = s; flash = f;
+    soundBtn.setAttribute("aria-pressed", String(s)); soundState.textContent = s ? "on" : "off";
+    flashBtn.setAttribute("aria-pressed", String(f)); flashState.textContent = f ? "on" : "off";
+  }
+  soundBtn.onclick = () => { showSwitches(!sound, flash); on.sound(sound); };
+  flashBtn.onclick = () => { showSwitches(sound, !flash); on.flash(flash); };
   leaveBtn.onclick = () => on.leave();
   watchBtn.onclick = () => on.watch();
   saveBtn.onclick = () => on.save();
@@ -95,24 +103,19 @@ export function createSession(root, say, on) {
     start(reduced) {
       stagehost.replaceChildren(h("canvas", { "aria-hidden": "true" }));
       root.hidden = false; root.classList.toggle("calm", reduced);
-      sound = true; flash = !reduced;
-      soundBtn.setAttribute("aria-pressed", "true"); soundBtn.textContent = "Sound on";
-      flashBtn.setAttribute("aria-pressed", String(flash)); flashBtn.textContent = flash ? "Flash on" : "Flash off";
+      showSwitches(true, !reduced);
       shown = pending = ""; hint.hidden = true; hint.textContent = "";
       words.replaceChildren(); after.hidden = true; problemBox.hidden = true; replay.hidden = true;
       leaveBtn.focus();
     },
     stop() { root.hidden = true; words.replaceChildren(); after.hidden = true; problemBox.hidden = true; replay.hidden = true; },
     /** Set the two switches to the choices made on the front page. @param {boolean} s @param {boolean} f */
-    setSwitches(s, f) {
-      sound = s; flash = f;
-      soundBtn.setAttribute("aria-pressed", String(s)); soundBtn.textContent = s ? "Sound on" : "Sound off";
-      flashBtn.setAttribute("aria-pressed", String(f)); flashBtn.textContent = f ? "Flash on" : "Flash off";
-    },
+    setSwitches: showSwitches,
     /** @param {Scene} scene @param {number} now */
     update(scene, now) {
       if (scene.happened.includes("lost")) lostAt = now;
       for (const w of /** @type {const} */ (["blue", "red", "purple"])) if (scene.happened.includes(w)) word(w);
+      if (now < noticeUntil) return;
       const want = after.hidden ? hintFor(scene, now - lostAt) : "";
       if (want !== pending) { pending = want; since = now; }
       if (pending !== shown && (pending === "" || now - since >= HINT_HOLD)) {
@@ -121,7 +124,7 @@ export function createSession(root, say, on) {
       }
     },
     /** A message that is not about the scene, such as coming back to the tab. @param {string} text */
-    notice(text) { shown = pending = text; hint.textContent = text; hint.hidden = false; speak(text); },
+    notice(text) { shown = pending = text; noticeUntil = performance.now() + 2500; hint.textContent = text; hint.hidden = false; speak(text); },
     /** @param {boolean} on */
     showAfter(on) {
       after.hidden = !on;

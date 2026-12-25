@@ -167,7 +167,7 @@ async function start(which) {
     setLoading(false);
     $("desk").classList.add("leaving");
     const b = goBtn.getBoundingClientRect();
-    await front.burnAway({ x: b.left + b.width / 2, y: b.top + b.height / 2 });
+    if (!reduced) await front.burnAway({ x: b.left + b.width / 2, y: b.top + b.height / 2 });
     $("desk").hidden = true;
     front.set(false);
   } catch (err) {
@@ -203,7 +203,7 @@ function loop(r, which) {
     const now = performance.now();
     if (!busy) {
       busy = true;
-      wait(r.tracker.detect(r.video, now)).then((det) => {
+      Promise.resolve().then(() => r.tracker.detect(r.video, now)).then((det) => {
         errors = 0;
         current = hands.update(/** @type {import("./types").Detection | null} */ (det), performance.now());
       }).catch(() => { if (++errors >= 5 && r.running) { stopRun(); session.stop(); showFront(); session.problem(trackerFailed); } }).finally(() => { busy = false; });

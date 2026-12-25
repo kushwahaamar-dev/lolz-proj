@@ -91,12 +91,12 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 
 .cameras { display: none; margin: 0; padding: 0; border: 0; gap: 8px; width: 100%; }
 .cameras legend { padding: 0; margin-bottom: 6px; font-weight: 700; }
-.choice { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1.5px solid var(--graphite); border-radius: 3px; cursor: pointer; min-height: 56px; }
+.choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1.5px solid var(--graphite); border-radius: 3px; cursor: pointer; min-height: 56px; }
 .choice input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--graphite); flex: none; }
 .choice b { display: block; }
 .choice small { display: block; font-size: 0.9375rem; }
 .choice:has(input:checked) { box-shadow: 4px 4px 0 var(--pencil-blue); background: var(--paper-low); }
-@media (pointer: coarse), (hover: none) { .cameras { display: grid; } }
+@media (pointer: coarse), (hover: none) { .cameras { display: grid; grid-template-columns: 1fr 1fr; } .cameras legend { grid-column: 1 / -1; float: left; width: 100%; } }
 
 /* the time sheet lies next to the sheet */
 .timesheet {
@@ -153,7 +153,8 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
   font-weight: 700; box-shadow: 3px 3px 0 var(--graphite);
 }
 .chip { min-height: 44px; min-width: 44px; padding: 0 14px; font-size: 1rem; }
-.chip[aria-pressed="false"] { background: var(--paper-low); text-decoration: line-through; text-decoration-thickness: 2px; font-weight: 400; }
+.chip .state { font-weight: 400; }
+.chip[aria-pressed="false"] { background: var(--paper-low); }
 .big { min-height: 60px; padding: 0 1.3em; font-size: 1.35rem; }
 .big.quiet { background: transparent; color: inherit; box-shadow: none; border-color: currentColor; font-weight: 400; }
 .live :focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--focus), 3px 3px 0 var(--graphite); }

@@ -15,7 +15,7 @@ const TAKES = /** @type {{ view: import("../types").View; which: string }[]} */ 
 /** Where in the take to stand when motion is off: Purple held, aim shown. */
 const STILL = 5 * FPS;
 /** The page opens a moment before the fingertips touch, which is also where the poster in the CSS was drawn. */
-export const OPENING = 90;
+const OPENING = 90;
 const HEAL = 3000;
 const CX = 16 / 18;
 /** The frame shows a window one unit wide, centred where the hands meet; this is how far it is zoomed in. @param {number} aspect */

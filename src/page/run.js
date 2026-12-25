@@ -17,7 +17,6 @@ const REST = 0.8;
  * @property {string} which @property {View} view
  * @property {Scene[]} scenes one per 1/24 s
  * @property {number} impact the step where Blue and Red meet, or -1
- * @property {number} held the step where Purple is first held and ready to let go
  * @property {number} length steps
  */
 
@@ -27,15 +26,14 @@ export function buildRun(view, which) {
   const length = Math.ceil(((MOMENTS.end / 1000) + REST) * FPS);
   /** @type {Scene[]} */
   const scenes = [];
-  let impact = -1, held = -1;
+  let impact = -1;
   for (let n = 0; n < length; n++) {
     const t = (n * 1000) / FPS;
     const s = ritual.step(hands(t), t);
     scenes.push(s);
     if (impact < 0 && s.happened.includes("impact")) impact = n;
-    if (held < 0 && s.releasable) held = n;
   }
-  return { which, view, scenes, impact, held, length };
+  return { which, view, scenes, impact, length };
 }
 
 /** Seconds and frames the way a time sheet writes them. @param {number} n */
