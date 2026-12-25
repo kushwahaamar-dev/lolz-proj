@@ -3,7 +3,10 @@
 <title>sound, rendered in the browser</title>
 <script type="module">
 import { playScript } from "./helpers.js";
-import { createVoices, createMix } from "../src/sound.js";
+import { createVoices, createMix, createSound } from "../src/sound.js";
+
+const RealContext = AudioContext;
+window.AudioContext = class extends RealContext { constructor(...a) { super(...a); window.__ctx = this; } };
 
 const b64 = (f) => { let s = ""; const u = new Uint8Array(f.buffer); for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 
@@ -18,6 +21,43 @@ window.renderRun = async (view, script, sr = 48000) => {
   const began = performance.now();
   const buf = await ctx.startRendering();
   return { sr, took: (performance.now() - began) / 1000, seconds: buf.duration, left: b64(buf.getChannelData(0)), right: b64(buf.getChannelData(1)), events: events.map((e) => ({ at: e.t / 1000 + 0.02, what: e.what })) };
+};
+/**
+ * Plays the first seconds of a scripted run into a live context in real time and looks at what comes out of the stream
+ * the take will record. Then times follow() on its own, switches the speakers off and on, and stops.
+ */
+window.liveRun = async (view, script, seconds = 3.2) => {
+  const { scenes } = playScript(view, script);
+  const sound = createSound();
+  sound.start();
+  const ctx = window.__ctx;
+  const stream = sound.stream;
+  const probe = ctx.createAnalyser();
+  probe.fftSize = 2048;
+  ctx.createMediaStreamSource(stream).connect(probe);
+  const began = performance.now();
+  let i = 0, peak = 0;
+  const buf = new Float32Array(2048);
+  await new Promise((done) => {
+    const tick = setInterval(() => {
+      const now = performance.now() - began;
+      while (i < scenes.length && scenes[i].t <= now) sound.follow(scenes[i++]);
+      probe.getFloatTimeDomainData(buf);
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+      if (now > seconds * 1000) { clearInterval(tick); done(); }
+    }, 16);
+  });
+  const t0 = performance.now();
+  for (let k = 0; k < 3000; k++) sound.follow(scenes[(k * 7) % scenes.length]);
+  const followMicros = ((performance.now() - t0) / 3000) * 1000;
+  sound.set(false); sound.set(true);
+  sound.stop();
+  const after = { stream: sound.stream, tracks: stream.getAudioTracks().map((t) => t.readyState) };
+  await new Promise((r) => setTimeout(r, 500));
+  return {
+    state: ctx.state, tapPeak: peak, followMicros, started: ctx.currentTime, streamAfterStop: after.stream === null,
+    tracksAfterStop: stream.getAudioTracks().map((t) => t.readyState),
+  };
 };
 window.ready = true;
 </script>
