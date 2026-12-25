@@ -1,0 +1,16 @@
+{
+  "name": "hollow-purple",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Unofficial fan work: Hollow Purple with your hands and your camera.",
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "check": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
