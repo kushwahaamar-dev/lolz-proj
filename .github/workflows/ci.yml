@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, master, purple]
+    branches: [main, master, purple, purple-whole]
   pull_request:
 
 jobs:

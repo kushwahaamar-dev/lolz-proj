@@ -11,6 +11,7 @@
 // The graph is built on whatever context it is given, so tests render the same graph offline.
 
 import { defaultSize } from "./script.js";
+import { clamp01 } from "./math.js";
 
 /** @typedef {import("./types").Scene} Scene */
 /** @typedef {import("./types").Shot} Shot */
@@ -24,7 +25,6 @@ const HOLLOW = 600;     // ms after the touch that Blue and Red may not come bac
 /** Linear gains, set by measuring renders. */
 export const LEVEL = { blue: 0.065, red: 0.045, purple: 0.02, release: 0.22, land: 0.18, embers: 0.08, room: 1 };
 
-/** @param {number} x */ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 /** How far apart Red and Blue sound, in hertz, when the hands have closed `joined` of the way. @param {number} joined */
 export const beatHz = (joined) => FAR_BEAT * (NEAR_BEAT / FAR_BEAT) ** clamp01(joined);
 

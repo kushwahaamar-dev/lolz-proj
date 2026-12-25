@@ -5,6 +5,7 @@
 // The scripts make raw detections and send them through the same hands.js the camera uses.
 
 import { createHands } from "./hands.js";
+import { clamp01 } from "./math.js";
 
 /** @typedef {import("./types").Detection} Detection */
 /** @typedef {import("./types").Hand} Hand */
@@ -44,7 +45,6 @@ const POSES = {
   three: { index: [4, 6, 4, 2, 0], middle: [4, 6, 4, -1.5, 0], ring: [4, 6, 4, 2, 0], little: [82, 96, 50, 3, 0], thumb: 1 },
 };
 
-/** @param {number} x */ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 /** Minimum-jerk easing: a hand starts and stops softly. @param {number} x */
 const ease = (x) => { const u = clamp01(x); return u * u * u * (10 - 15 * u + 6 * u * u); };
 /** @param {number} a @param {number} b @param {number} p */

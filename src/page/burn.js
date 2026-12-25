@@ -2,10 +2,10 @@
 // A hole burnt through the paper: a torn outline, a charred edge with a violet-white line, and a few sparks.
 
 import { hash, noise } from "./pencil.js";
+import { clamp01 } from "../math.js";
 
 /** @typedef {{ x: number; y: number }} P */
 
-/** @param {number} x */ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 /** @param {number} x */ export const ease = (x) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 
 /**

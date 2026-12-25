@@ -1,5 +1,6 @@
 // @ts-check
 // From a Scene to the numbers the shaders need. No GL in here, so it can be tested in node.
+import { clamp01 } from "../math.js";
 
 /** @typedef {import("../types").Scene} Scene */
 /** @typedef {import("../types").Shot} Shot */
@@ -10,7 +11,6 @@ const IMPACT_TO_PURPLE = 250;        // ritual.js TIMES.impact
 export const FLASH_GAP = 334;        // events that can flash are at least this far apart, so never more than three a second
 const OPEN_BEFORE = 90, OPEN_AFTER = 230; // `away`: the ball opens around the moment of landing
 
-/** @param {number} x */ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 /** @param {number} x */ const smooth = (x) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 /** @param {number} a @param {number} b @param {number} k */ const mix = (a, b, k) => a + (b - a) * k;
 /** @param {number} x */ const easeOutBack = (x) => { const c = 1.9; const u = x - 1; return 1 + (c + 1) * u * u * u + c * u * u; };

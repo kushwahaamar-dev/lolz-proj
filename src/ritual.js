@@ -8,6 +8,7 @@
 //
 // Purple goes only after 400 ms of a clear two-finger pose, and then only when the hand opens, or when crossed fingers
 // are uncrossed. Losing the hand never fires it.
+import { clamp01 } from "./math.js";
 
 /** @typedef {import("./types").Hand} Hand */
 /** @typedef {import("./types").Scene} Scene */
@@ -39,7 +40,6 @@ const SETTLE = 110; // Purple glides to the hand with this time constant
 const REACH = { mirror: { far: 3, near: 0.5 }, window: { far: 0.6, near: 0.2 } };
 
 const CALLS = new Set(["two", "vee"]);
-/** @param {number} x */ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 /** @param {{x:number;y:number}} a @param {{x:number;y:number}} b */ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /** @param {number} x */ const smooth = (x) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 
