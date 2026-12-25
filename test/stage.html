@@ -98,6 +98,21 @@ window.__still = async (n) => {
 /** Draw the picture with nothing happening on it. */
 window.__empty = () => stage.draw({ t: 0, view, phase: "looking", hands: [], blue: null, red: null, purple: null, joined: 0, aim: null, ready: false, releasable: false, shot: null, happened: [] }, img);
 
+/** Advance one ritual step per animation frame, as a page would, and note the quality level every half second of ritual time. */
+window.__run = async (until) => {
+  const levels = [];
+  let next = 500;
+  while (t <= until) {
+    const s = ritual.step(hands.update(source(t), t), t);
+    stage.draw(s, img);
+    lastScene = s;
+    if (t >= next) { levels.push(stage.stats.level); next += 500; }
+    t += step;
+    await new Promise((r) => requestAnimationFrame(() => r()));
+  }
+  return levels;
+};
+
 window.__stats = () => stage.stats;
 window.__mem = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
 window.__stage = () => stage;
