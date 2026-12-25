@@ -35,7 +35,10 @@ export function hintFor(scene, sinceLost) {
     if (!scene.releasable) return "Hold still. Purple is forming.";
     return mirror ? "Point it where you want. Open your hand to let go." : "Point at the room. Open your hand to let go.";
   }
-  if (phase === "joining") return mirror ? "Touch your fingertips together." : "Close the V all the way.";
+  if (phase === "joining") {
+    if (scene.joined >= 1) return ""; // the touch itself: the picture is drawing, nothing to tell
+    return mirror ? "Touch your fingertips together." : "Close the V all the way.";
+  }
   if (phase === "calling") return mirror ? "Bring your fingertips together." : "Slowly close the V.";
   // looking
   if (hands.length === 0) return mirror ? "Raise both hands with two fingers up." : "Hold up one hand and make a V sign.";

@@ -54,3 +54,15 @@ test("the one-hand view asks for a V", () => {
   assert.ok(seen.some((h) => /V sign/.test(h)));
   assert.ok(seen.some((h) => /Close the V|closing the V|close the V/i.test(h)));
 });
+
+test("at the touch there is no hint, because the picture is drawing", () => {
+  for (const view of /** @type {const} */ (["mirror", "window"])) {
+    const hands = scriptedHands(view, view === "mirror" ? "uncross-aside" : "uncross-away"), ritual = createRitual(view);
+    let silent = 0;
+    for (let t = 0; t <= 6000; t += 1000 / 60) {
+      const s = ritual.step(hands(t), t);
+      if (s.phase === "joining" && s.joined >= 1) { assert.equal(hintFor(s, Infinity), ""); silent++; }
+    }
+    assert.ok(silent > 3, `${view}: ${silent}`);
+  }
+});
