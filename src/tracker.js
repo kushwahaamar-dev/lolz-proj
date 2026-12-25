@@ -203,10 +203,7 @@ export function createTracker(view = "mirror") {
         return out;
       }
       if (mode !== "worker" || !worker) return undefined;
-      if (busySince) {
-        if (performance.now() - busySince > STALL) void recover();
-        return undefined;
-      }
+      if (busySince) return undefined;
       if (!fresh(video)) return undefined;
       const id = nextId++;
       /** @type {ImageBitmap | VideoFrame} */
@@ -219,7 +216,9 @@ export function createTracker(view = "mirror") {
       if (!worker || busySince) { frame.close(); return undefined; }
       busySince = performance.now();
       return new Promise((resolve) => {
-        waiting.set(id, resolve);
+        // a worker that never answers would leave this promise, and the caller's loop, hanging
+        const timer = setTimeout(() => { if (waiting.has(id)) void recover(); }, STALL);
+        waiting.set(id, (d) => { clearTimeout(timer); resolve(d); });
         /** @type {Worker} */ (worker).postMessage({ type: "detect", id, frame, t, mirror }, [/** @type {Transferable} */ (/** @type {unknown} */ (frame))]);
       });
     },

@@ -10,7 +10,7 @@
 /** @typedef {import("./types").View} View */
 
 /** Milliseconds: how long a hand is kept, frozen, after the camera stops seeing it, how long a new pose must last to be reported, and the time constant of the smoothing on the crossed and V measures. An object so the evals can sweep them. */
-export const LIMITS = { grace: 300, debounce: 50, settle: 80 };
+export const LIMITS = { grace: 300, debounce: 50, settle: 120 };
 const FORGET = 700;       // how long a side remembers where its hand was
 const MIN_SCORE = 0.4;
 
@@ -26,10 +26,10 @@ export const STRAIGHT = { enter: 0.9, leave: 0.78, thumbEnter: 0.88, thumbLeave:
 // Gap between the two fingertips divided by the gap between their knuckles.
 export const VEE = { enter: 1.75, leave: 1.45 };
 // Crossed fingers: a weighted sum of how far the middle finger sits to the side of the index at its tip, last joint and
-// middle joint (knuckle gaps), and of the gap between the tips. Fitted on real hands in evals/hands, entering needs more than leaving.
+// middle joint (knuckle gaps), and of the gap between the tips. Fitted on real hands in evals/hands, then `enter` was raised from the 1% false alarm point (0.93) to 2: under the measured noise a stretch of heavy jitter read as crossed about once in 1000 runs, and that let the ritual go early. Entering needs more than leaving.
 // An open hand keeps the thumb tip this many knuckle gaps from the index tip. The OK sign and a loose curl do not.
 export const OPEN_THUMB_GAP = 2.5;
-export const CROSS = { bias: 6.72, tip: -3.01, dip: -3.22, pip: -5.81, gap: 2.09, enter: 0.93, leave: -0.07 };
+export const CROSS = { bias: 6.72, tip: -3.01, dip: -3.22, pip: -5.81, gap: 2.09, enter: 2, leave: 1 };
 
 /**
  * How the index and middle fingers lie against each other, in knuckle gaps: sideways offset of the middle finger from the
@@ -216,7 +216,7 @@ export function createHands(view) {
     if (s.candidate !== s.pose && t - s.candidateSince >= LIMITS.debounce) s.pose = s.candidate;
 
     const size = dist2(pts[0], pts[9]);
-    s.aim = aimOf(pts, geo, metric, s.aim);
+    s.aim = aimOf(pts, geo, metric, s.aim, st);
     return {
       side: s.side, pose: s.pose, straight: { ...st },
       points: pts.map((p) => ({ x: p.x, y: p.y })),
@@ -248,14 +248,17 @@ export function createHands(view) {
  * Unit vector along the index and middle fingers, z towards the camera. Uses metres when there are any. Without them
  * the length that is missing from the picture says how far the fingers point along the view, and the model's own z says
  * which way.
- * @param {Point3[]} pts @param {Point3[]} geo @param {boolean} metric @param {Point3} previous
+ * Only fingers that are straight count: a curled middle finger points at the palm, not where the hand points.
+ * @param {Point3[]} pts @param {Point3[]} geo @param {boolean} metric @param {Point3} previous @param {Slot["straight"]} straight
  * @returns {Point3}
  */
-function aimOf(pts, geo, metric, previous) {
+function aimOf(pts, geo, metric, previous, straight) {
   const mean = (/** @type {Point3[]} */ g, /** @type {number} */ i, /** @type {number} */ j) => ({
     x: (g[i].x + g[j].x) / 2, y: (g[i].y + g[j].y) / 2, z: (g[i].z + g[j].z) / 2,
   });
-  const from = mean(geo, 5, 9), to = mean(geo, 8, 12);
+  const only = straight.index !== straight.middle;
+  const [a, b] = only ? (straight.index ? [5, 8] : [9, 12]) : [-1, -1];
+  const from = only ? geo[a] : mean(geo, 5, 9), to = only ? geo[b] : mean(geo, 8, 12);
   let x = to.x - from.x, y = to.y - from.y, z = -(to.z - from.z);
   if (!metric) {
     const flat = Math.hypot(x, y);
@@ -269,5 +272,13 @@ function aimOf(pts, geo, metric, previous) {
   }
   const len = Math.hypot(x, y, z);
   if (len < 1e-9) return previous;
-  return { x: x / len, y: y / len, z: z / len };
+  const flat = Math.hypot(x, y);
+  // the model's depth is the weak part: a finger lying across the picture often comes out leaning towards the camera. A finger
+  // that really points at the camera also looks short in the picture, so the lean counts only as far as that shortening shows.
+  const reach = 1.4 * 0.92 * dist2(pts[5], pts[17]);
+  const seen = Math.sqrt(1 - Math.min(1, dist2(pts[a < 0 ? 5 : a], pts[b < 0 ? 8 : b]) / Math.max(reach, 1e-6)) ** 2);
+  const lean = z / len > seen ? seen : z / len;
+  if (flat < 1e-9) return { x: 0, y: -Math.sqrt(1 - lean * lean), z: lean };
+  const k = Math.sqrt(1 - lean * lean) / flat;
+  return { x: x * k, y: y * k, z: lean };
 }
