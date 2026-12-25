@@ -1,0 +1,149 @@
+// @ts-check
+// Everything on screen during a session apart from the picture: the controls, the one hint, the three big words, what to
+// do afterwards, and the failure messages. Nothing here touches the camera or the engine.
+
+import { hintFor } from "./hints.js";
+
+/** @typedef {import("../types").Scene} Scene */
+/** @typedef {import("./errors.js").Problem} Problem */
+
+const HINT_HOLD = 350;
+/** @type {Record<"blue" | "red" | "purple", { kanji: string; reading: string; english: string }>} */
+const WORDS = {
+  blue: { kanji: "蒼", reading: "あお", english: "Blue" },
+  red: { kanji: "赫", reading: "あか", english: "Red" },
+  purple: { kanji: "茈", reading: "むらさき", english: "Purple" },
+};
+
+/**
+ * @param {string} tag @param {Record<string, string>} [attrs] @param {(Node | string)[]} [kids]
+ * @returns {HTMLElement}
+ */
+function h(tag, attrs = {}, kids = []) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  el.append(...kids);
+  return el;
+}
+
+/**
+ * @param {HTMLElement} root @param {HTMLElement} say the page's one polite live region
+ * @param {{ leave(): void; again(): void; watch(): void; save(): void; sound(on: boolean): void; flash(on: boolean): void; retry(): void; other(): void }} on
+ */
+export function createSession(root, say, on) {
+  const stagehost = h("div", { class: "stagehost" });
+  const canvas = /** @type {HTMLCanvasElement} */ (h("canvas", { id: "stage", "aria-hidden": "true" }));
+  stagehost.append(canvas);
+
+  const soundBtn = h("button", { type: "button", class: "chip", "aria-pressed": "true" }, ["Sound on"]);
+  const flashBtn = h("button", { type: "button", class: "chip", "aria-pressed": "true" }, ["Flash on"]);
+  const leaveBtn = h("button", { type: "button", class: "chip leave" }, ["Leave"]);
+  const bar = h("div", { class: "bar" }, [soundBtn, flashBtn, leaveBtn]);
+
+  const hint = h("p", { class: "hint", hidden: "" });
+  const words = h("div", { class: "words-live", "aria-hidden": "true" });
+
+  const keep = h("p", { class: "keep" }, ["This take is kept on this device only. It is deleted when you start another or leave."]);
+  const watchBtn = h("button", { type: "button", class: "big" }, ["Watch again"]);
+  const saveBtn = h("button", { type: "button", class: "big" }, ["Save"]);
+  const againBtn = h("button", { type: "button", class: "big go-again" }, ["Again"]);
+  const after = h("div", { class: "after", hidden: "" }, [h("div", { class: "row" }, [watchBtn, saveBtn, againBtn]), keep]);
+
+  const video = /** @type {HTMLVideoElement} */ (h("video", { controls: "", playsinline: "", loop: "", "aria-label": "Your take, played again" }));
+  const closeBtn = h("button", { type: "button", class: "chip" }, ["Close"]);
+  const replay = h("div", { class: "replay", hidden: "" }, [video, closeBtn]);
+
+  const slip = h("div", { class: "slip", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "problem-title" });
+  const problemBox = h("div", { class: "problem", hidden: "" }, [slip]);
+  root.append(stagehost, bar, hint, words, after, replay);
+  document.body.append(problemBox);
+
+  let sound = true, flash = true;
+  let shown = "", pending = "", since = 0, lostAt = -Infinity;
+  /** @type {HTMLElement | null} */ let back = null;
+
+  /** @param {string} text */
+  function speak(text) { if (say.textContent !== text) say.textContent = text; }
+
+  soundBtn.onclick = () => { sound = !sound; soundBtn.setAttribute("aria-pressed", String(sound)); soundBtn.textContent = sound ? "Sound on" : "Sound off"; on.sound(sound); };
+  flashBtn.onclick = () => { flash = !flash; flashBtn.setAttribute("aria-pressed", String(flash)); flashBtn.textContent = flash ? "Flash on" : "Flash off"; on.flash(flash); };
+  leaveBtn.onclick = () => on.leave();
+  watchBtn.onclick = () => on.watch();
+  saveBtn.onclick = () => on.save();
+  againBtn.onclick = () => on.again();
+  closeBtn.onclick = () => closeReplay();
+  root.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!replay.hidden) closeReplay(); else if (problemBox.hidden) on.leave();
+  });
+
+  function closeReplay() {
+    replay.hidden = true; video.pause(); video.removeAttribute("src"); video.load();
+    saveBtn.focus();
+  }
+
+  /** @param {"blue" | "red" | "purple"} which */
+  function word(which) {
+    const w = WORDS[which];
+    const el = h("div", { class: `word ${which}` }, [h("ruby", { lang: "ja" }, [w.kanji, h("rt", {}, [w.reading])]), h("span", { class: "en" }, [w.english])]);
+    words.append(el);
+    setTimeout(() => el.remove(), 1600);
+  }
+
+  return {
+    canvas,
+    /** @param {boolean} reduced */
+    start(reduced) {
+      root.hidden = false; root.classList.toggle("calm", reduced);
+      sound = true; flash = !reduced;
+      soundBtn.setAttribute("aria-pressed", "true"); soundBtn.textContent = "Sound on";
+      flashBtn.setAttribute("aria-pressed", String(flash)); flashBtn.textContent = flash ? "Flash on" : "Flash off";
+      shown = pending = ""; hint.hidden = true; hint.textContent = "";
+      words.replaceChildren(); after.hidden = true; problemBox.hidden = true; replay.hidden = true;
+      leaveBtn.focus();
+    },
+    stop() { root.hidden = true; words.replaceChildren(); after.hidden = true; problemBox.hidden = true; replay.hidden = true; },
+    /** Set the two switches to the choices made on the front page. @param {boolean} s @param {boolean} f */
+    setSwitches(s, f) {
+      sound = s; flash = f;
+      soundBtn.setAttribute("aria-pressed", String(s)); soundBtn.textContent = s ? "Sound on" : "Sound off";
+      flashBtn.setAttribute("aria-pressed", String(f)); flashBtn.textContent = f ? "Flash on" : "Flash off";
+    },
+    /** @param {Scene} scene @param {number} now */
+    update(scene, now) {
+      if (scene.happened.includes("lost")) lostAt = now;
+      for (const w of /** @type {const} */ (["blue", "red", "purple"])) if (scene.happened.includes(w)) word(w);
+      const want = hintFor(scene, now - lostAt);
+      if (want !== pending) { pending = want; since = now; }
+      if (pending !== shown && (pending === "" || now - since >= HINT_HOLD)) {
+        shown = pending; hint.textContent = shown; hint.hidden = shown === "";
+        if (shown) speak(shown);
+      }
+    },
+    /** A message that is not about the scene, such as coming back to the tab. @param {string} text */
+    notice(text) { shown = pending = text; hint.textContent = text; hint.hidden = false; speak(text); },
+    /** @param {boolean} on */
+    showAfter(on) {
+      after.hidden = !on;
+      if (on) { speak("Your take is ready. You can watch it again, save it, or go again."); }
+    },
+    /** @param {string} url */
+    play(url) { video.src = url; replay.hidden = false; void video.play().catch(() => {}); closeBtn.focus(); },
+    /** @param {Problem} p */
+    problem(p) {
+      back = /** @type {HTMLElement | null} */ (document.activeElement);
+      const label = { again: "Try again", other: "Use the other camera", back: "Back to the drawing" };
+      const buttons = p.actions.map((a) => {
+        const b = h("button", { type: "button", class: a === "back" ? "big quiet" : "big" }, [label[a]]);
+        b.onclick = () => { problemBox.hidden = true; if (a === "again") on.retry(); else if (a === "other") on.other(); else on.leave(); };
+        return b;
+      });
+      slip.replaceChildren(h("h2", { id: "problem-title" }, [p.title]), h("p", {}, [p.text]), h("div", { class: "row" }, buttons));
+      problemBox.hidden = false;
+      speak(`${p.title} ${p.text}`);
+      buttons[0].focus();
+    },
+    hasProblem() { return !problemBox.hidden; },
+    restoreFocus() { back?.focus(); },
+  };
+}

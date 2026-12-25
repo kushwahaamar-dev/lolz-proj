@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hollow Purple with your hands</title>
+<meta name="description" content="Hold up two fingers on each hand, touch the fingertips, open your hand. A hole burns through your own room. Unofficial fan work that runs in your browser and keeps the camera picture on your device.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#16181e">
+<meta property="og:title" content="Hollow Purple with your hands">
+<meta property="og:description" content="Blue in one hand, Red in the other, and a hole burns through your room. Unofficial fan work. Your camera picture never leaves your device.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A sheet of animation paper with a blue pencil hand and a red pencil hand touching, and a purple scribbled circle between them.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/zen-kaku-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/zen-kaku-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="src/main.js"></script>
+</head>
+<body>
+
+<main class="desk" id="desk">
+  <div class="sheet" id="sheet">
+    <div class="pegs" aria-hidden="true"><i class="slot"></i><i class="round"></i><i class="slot"></i></div>
+
+    <div class="page">
+      <section class="plate" aria-label="The drawing">
+        <div class="frame" id="frame">
+          <i class="safe" aria-hidden="true"></i>
+          <canvas id="art" role="img" aria-label="Pencil drawing. A blue pencil hand and a red pencil hand each hold up two fingers. They touch fingertips, a scribbled purple circle forms between them, and it burns a hole through the paper."></canvas>
+        </div>
+        <div class="cutbox" aria-hidden="true">
+          <p class="cell wide"><span class="tag">Title <b lang="ja">題名</b></span>Hollow Purple, unofficial</p>
+          <p class="cell"><span class="tag">Cut <b lang="ja">カット</b></span><output id="cut">1</output></p>
+          <p class="cell"><span class="tag">Time <b lang="ja">時間</b></span><output id="clock">0+00</output></p>
+        </div>
+      </section>
+
+      <section class="words" aria-labelledby="title">
+        <h1 id="title">Make Hollow Purple with your hands.</h1>
+        <p class="lead">Hold up two fingers on each hand and touch the fingertips together. Open your hand, and a hole burns through your room.</p>
+
+        <form id="start" class="start" autocomplete="off">
+          <fieldset class="cameras" id="cameras">
+            <legend>Which camera?</legend>
+            <label class="choice"><input type="radio" name="view" value="window" checked><span><b>Back camera, one hand</b><small>Point the phone at your room or your pet and make a V sign.</small></span></label>
+            <label class="choice"><input type="radio" name="view" value="mirror"><span><b>Front camera, two hands</b><small>Stand the phone up and step back.</small></span></label>
+          </fieldset>
+          <button class="go" id="go" type="submit">Use my hands</button>
+          <div class="loading" id="loading" hidden>
+            <progress id="bar" max="1" aria-label="Loading hand tracking"></progress>
+            <span id="what"></span>
+            <button class="plain" id="cancel" type="button">Cancel</button>
+          </div>
+          <p class="fine">Your browser asks for the camera when you press the button. The picture is used on this device and is never uploaded. The page has no microphone and no tracking.</p>
+          <p class="fine">Letting go of Purple makes one bright flash. Untick Flash to turn it off.</p>
+          <div class="switches">
+            <label class="switch"><input type="checkbox" id="sound" checked><span>Sound</span></label>
+            <label class="switch"><input type="checkbox" id="flash" checked><span>Flash</span></label>
+            <button class="plain" id="pause" type="button" aria-pressed="false">Pause the drawing</button>
+          </div>
+        </form>
+
+        <p class="notice">Unofficial fan work. It is not made by, or connected to, the makers of Jujutsu Kaisen. Every line here is drawn for this page.
+          <a href="https://github.com/kushwahaamar-dev/lolz-proj">Source code</a></p>
+      </section>
+    </div>
+    <canvas class="edge" id="edge" aria-hidden="true"></canvas>
+  </div>
+
+  <aside class="timesheet" id="timesheet" aria-hidden="true">
+    <header><span lang="ja">タイムシート</span><span>Cut <output id="cut2">1</output></span></header>
+    <div class="cols"><span>A</span><span>B</span><span>C</span><span lang="ja">動き</span></div>
+    <canvas id="times"></canvas>
+  </aside>
+</main>
+
+<div class="live" id="live" hidden></div>
+<div class="sr" id="say" role="status" aria-live="polite"></div>
+<noscript><p class="noscript">This page draws with JavaScript and reads your hands in the browser. Please turn JavaScript on.</p></noscript>
+</body>
+</html>
