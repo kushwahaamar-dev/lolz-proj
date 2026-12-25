@@ -223,7 +223,10 @@ void main() {
   vec2 dP = vec2(0.0);
   float Rp = uPurple.z;
   if (uPurple.w > 0.0) { dP = p - uPurple.xy; rP = length(dP); }
-  if (uPurple.w > 0.0 && rP < 14.0 * Rp) {
+  bool inHeart = uPurple.w > 0.0 && rP < 0.78 * Rp;
+  if (inHeart) {
+    fm = p; base = vec3(0.0);
+  } else if (uPurple.w > 0.0 && rP < 14.0 * Rp) {
     vec3 acc = vec3(0.0), ws = vec3(0.0);
     float sm = 0.16 * smoothstep(5.0 * Rp, 1.0 * Rp, rP);
     fm = p;
@@ -243,9 +246,12 @@ void main() {
 
   // a little relief from the picture's own light and dark so the lights rake across it
   float e = 2.2 * pxl;
-  float lx = luma(pic(fm + vec2(e, 0.0))) - luma(pic(fm - vec2(e, 0.0)));
-  float ly = luma(pic(fm + vec2(0.0, e))) - luma(pic(fm - vec2(0.0, e)));
-  vec3 N = normalize(vec3(-lx * 5.0, -ly * 5.0, 1.0));
+  vec3 N = vec3(0.0, 0.0, 1.0);
+  if (!inHeart && (uBlue.w > 0.0 || uRed.w > 0.0)) {
+    float lx = luma(pic(fm + vec2(e, 0.0))) - luma(pic(fm - vec2(e, 0.0)));
+    float ly = luma(pic(fm + vec2(0.0, e))) - luma(pic(fm - vec2(0.0, e)));
+    N = normalize(vec3(-lx * 5.0, -ly * 5.0, 1.0));
+  }
 
   vec3 lit = base * 0.74;
   if (uBlue.w > 0.0) {
@@ -253,7 +259,7 @@ void main() {
     vec3 L = normalize(vec3(d, R * 1.3));
     float att = 1.0 / pow(1.0 + pow(dist / (3.0 * R), 2.0), 1.25);
     float dif = 0.3 + 0.95 * max(dot(N, L), 0.0);
-    lit += base * vec3(0.07, 0.4, 1.35) * uBlue.w * att * dif * 0.8;
+    lit += base * vec3(0.07, 0.4, 1.35) * uBlue.w * att * dif * 0.8 * (1.0 - 0.4 * calm);
     add += vec3(0.02, 0.1, 0.4) * att * att * uBlue.w * 0.35;
   }
   if (uRed.w > 0.0) {
@@ -261,7 +267,7 @@ void main() {
     vec3 L = normalize(vec3(d, R * 0.9));
     float att = 1.0 / pow(1.0 + pow(dist / (1.7 * R), 2.0), 1.7);
     float dif = 0.25 + 1.1 * max(dot(N, L), 0.0);
-    lit += base * vec3(1.9, 0.32, 0.09) * uRed.w * att * dif * 1.35;
+    lit += base * vec3(1.9, 0.32, 0.09) * uRed.w * att * dif * 1.35 * (1.0 - 0.4 * calm);
     add += vec3(0.5, 0.06, 0.02) * att * uRed.w * 0.3;
   }
 
@@ -287,6 +293,7 @@ void main() {
     add += exp(-pow((x - 0.93) / 0.12, 2.0)) * VIOLET * 1.0 * pw;
     // a few long arcs that walk around it, each born, wandering and fading in turn
     for (int k = 0; k < 6; k++) {
+      if (inHeart) break;
       float fk = float(k);
       float life = uT * (0.7 - 0.4 * calm) + fk * 0.37;
       float cyc = floor(life), ph = fract(life);
@@ -306,7 +313,7 @@ void main() {
     add += VIOLET * 0.2 * pw * exp(-max(x - 0.9, 0.0) * 0.7) * smoothstep(0.7, 0.92, x);
     // things pulled in
     int np = 8 + 4 * uOct;
-    if (x < 5.0) {
+    if (x < 5.0 && !inHeart) {
       for (int i = 0; i < 24; i++) {
         if (i >= np) break;
         float id = float(i);
@@ -346,7 +353,7 @@ void main() {
     vec3 cb = vec3(0.12, 0.5, 1.9), cr = vec3(1.9, 0.32, 0.12);
     vec3 spi = cb * cA + cr * cB;
     spi = mix(spi, VIOLET * 2.5 * (cA + cB), smoothstep(0.65, 1.0, k) * 0.7);
-    add += spi * env * streak * 1.7;
+    add += spi * env * streak * 1.7 * (1.0 - 0.4 * calm);
     lit *= 1.0 - 0.3 * env * (cA + cB);
   }
 

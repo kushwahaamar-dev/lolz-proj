@@ -55,6 +55,34 @@ window.__to = (ms, o = {}) => {
   return s && { phase: s.phase, t: s.t, joined: s.joined, purple: s.purple, shot: s.shot && s.shot.goes };
 };
 
+/** Whole-screen brightness of every step of a ritual: mean luminance, twelve block means, and the share of saturated red. */
+window.__lum = () => {
+  const w = 96, h = Math.round(96 * canvas.height / canvas.width);
+  const c2 = document.createElement("canvas"); c2.width = w; c2.height = h;
+  const x2 = c2.getContext("2d", { willReadFrequently: true });
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const out = [];
+  while (t <= MOMENTS.end + 500) {
+    const s = ritual.step(hands.update(source(t), t), t);
+    stage.draw(s, img);
+    x2.drawImage(canvas, 0, 0, w, h);
+    const d = x2.getImageData(0, 0, w, h).data;
+    let sum = 0, red = 0; const blocks = new Array(12).fill(0), counts = new Array(12).fill(0);
+    for (let i = 0, k = 0; i < d.length; i += 4, k++) {
+      const px = k % w, py = (k / w) | 0;
+      const L = 0.2126 * lin(d[i]) + 0.7152 * lin(d[i + 1]) + 0.0722 * lin(d[i + 2]);
+      sum += L;
+      const b = Math.min(3, (px * 4 / w) | 0) + 4 * Math.min(2, (py * 3 / h) | 0);
+      blocks[b] += L; counts[b]++;
+      const tot = d[i] + d[i + 1] + d[i + 2];
+      if (tot > 0 && d[i] / tot >= 0.8 && (d[i] - d[i + 1] - d[i + 2]) * 320 > 20) red++;
+    }
+    out.push({ t: Math.round(t), lum: sum / (w * h), blocks: blocks.map((v, i) => v / counts[i]), red: red / (w * h), what: s.happened.join(",") });
+    t += step;
+  }
+  return out;
+};
+
 window.__stats = () => stage.stats;
 window.__mem = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
 window.__stage = () => stage;
