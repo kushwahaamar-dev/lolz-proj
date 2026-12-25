@@ -11,6 +11,7 @@
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "node-web-audio-api": "^2.3.0",
     "typescript": "^7.1.2"
   }
 }

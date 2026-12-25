@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #err { position: fixed; left: 8px; top: 8px; color: #f88; font: 14px monospace; white-space: pre; }
+</style>
+<canvas id="c"></canvas>
+<div id="err"></div>
+<script type="module">
+// Plays the scripted hands through the ritual on a virtual clock and draws every step with the real stage,
+// over a still picture. Driven from test/stage-*.py with window.__setup, __to and friends.
+import { createHands } from "../src/hands.js";
+import { createRitual } from "../src/ritual.js";
+import { scriptedDetections, MOMENTS } from "../src/script.js";
+import { createStage } from "../src/stage/stage.js";
+
+const canvas = document.getElementById("c");
+const err = document.getElementById("err");
+window.addEventListener("error", (e) => { err.textContent += e.message + "\n"; });
+window.addEventListener("unhandledrejection", (e) => { err.textContent += String(e.reason) + "\n"; });
+
+let stage = null, hands, ritual, source, img = null, view = "mirror", t = 0, step = 1000 / 60;
+const log = [];
+window.__log = log;
+
+function load(src) {
+  return new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error("no picture " + src)); i.src = src; });
+}
+
+window.__setup = async (o) => {
+  view = o.view ?? "mirror";
+  if (!stage) stage = createStage(canvas);
+  stage.set({ flashes: o.flashes ?? true, quality: o.quality ?? 3 });
+  if (o.pic) img = await load(o.pic);
+  hands = createHands(view); ritual = createRitual(view);
+  source = scriptedDetections(view, o.script ?? "uncross-aside", { noise: o.noise ?? 0 });
+  t = 0; step = 1000 / (o.hz ?? 60); log.length = 0;
+  stage.reset();
+  stage.resize();
+  return { w: canvas.width, h: canvas.height, level: stage.stats.level };
+};
+
+/** Advance the clock to `ms`, drawing every step. Returns the last scene. */
+window.__to = (ms, o = {}) => {
+  let s = null;
+  while (t <= ms) {
+    s = ritual.step(hands.update(source(t), t), t);
+    for (const h of s.happened) log.push({ t: Math.round(t), what: h });
+    if (!o.skipDraw || t + step > ms) stage.draw(s, img);
+    t += step;
+  }
+  return s && { phase: s.phase, t: s.t, joined: s.joined, purple: s.purple, shot: s.shot && s.shot.goes };
+};
+
+window.__stats = () => stage.stats;
+window.__mem = () => (performance.memory ? performance.memory.usedJSHeapSize : 0);
+window.__stage = () => stage;
+window.__moments = MOMENTS;
+window.__ready = true;
+</script>
