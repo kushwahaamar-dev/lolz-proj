@@ -39,6 +39,7 @@ const POSES = {
   crossed: { index: [4, 14, 8, 10, 0], middle: [4, 12, 6, -12.5, 0.1], ring: CURL, little: [82, 96, 50, 3, 0], thumb: 1 },
   open: { index: [3, 5, 3, -4, 0], middle: [3, 5, 3, -0.5, 0], ring: [3, 5, 3, 3, 0], little: [3, 5, 3, 9, 0], thumb: 0 },
   fist: { index: [85, 100, 55, 0, 0], middle: [86, 100, 55, 0, 0], ring: CURL, little: [82, 96, 50, 3, 0], thumb: 1 },
+  "half-ring": { index: [4, 6, 4, 2, 0], middle: [4, 6, 4, -1.5, 0], ring: [30, 48, 30, 0, 0], little: [82, 96, 50, 3, 0], thumb: 1 },
   three: { index: [4, 6, 4, 2, 0], middle: [4, 6, 4, -1.5, 0], ring: [4, 6, 4, 2, 0], little: [82, 96, 50, 3, 0], thumb: 1 },
 };
 
@@ -137,10 +138,11 @@ function skeleton(pose, wobble) {
 /**
  * @typedef {object} Track
  * @property {Side} side
- * @property {(Key & State)[]} keys
- * @property {[number, number][]} lost times when the camera does not see this hand at all
- * @property {number} seed
+ * @property {Key[]} keys states in time order; what a key leaves out stays as it was
+ * @property {[number, number][]} [lost] times when the camera does not see this hand at all
+ * @property {number} [seed]
  */
+/** @typedef {{ side: Side; keys: (Key & State)[]; lost: [number, number][]; seed: number }} Ready */
 
 /** Fills in what a key leaves out from the key before it. @param {Key[]} keys @returns {(Key & State)[]} */
 function carry(keys) {
@@ -168,7 +170,7 @@ function stateAt(keys, t) {
 
 /**
  * Landmarks of one hand at one moment, in view units and in metres.
- * @param {Track} track @param {number} t @param {View} view @param {number} aspect @param {number} noise
+ * @param {Ready} track @param {number} t @param {View} view @param {number} aspect @param {number} noise
  * @returns {{ points: import("./types").Point3[]; world: import("./types").Point3[] } | null}
  */
 function handAt(track, t, view, aspect, noise) {
@@ -297,18 +299,13 @@ function tracksFor(view, plan, aspect) {
     }
   }
   /** @type {Track[]} */
-  const tracks = [{ side: "right", keys: carry(carrier), lost: plan.lostRight ?? [], seed: 3 }];
+  const tracks = [{ side: "right", keys: carrier, lost: plan.lostRight, seed: 3 }];
   if (mirror && !plan.wrong) {
-    const calm = plan.crossWhileCalling;
-    tracks.push({
-      side: "left", lost: [], seed: 5,
-      keys: carry([
-        { t: 800, pose: "two", tip: [cx - 0.55, 1.5], roll: 6, size }, { t: 1500, tip: [cx - 0.55, 0.55] },
-        ...(calm ? [{ t: 6200 }, { t: 6800, tip: /** @type {[number, number]} */ ([cx - 0.55, 1.5]) }]
-          : [{ t: 3000, tip: /** @type {[number, number]} */ ([cx - 0.4, 0.52]), roll: 10 }, { t: 3900, tip: /** @type {[number, number]} */ ([cx - 0.035, 0.47]), roll: 28 },
-            { t: 4900 }, { t: 5500, tip: /** @type {[number, number]} */ ([cx - 0.5, 1.5]), roll: 6 }]),
-      ]),
-    });
+    /** @type {Key[]} */
+    const left = [{ t: 800, pose: "two", tip: [cx - 0.55, 1.5], roll: 6, size }, { t: 1500, tip: [cx - 0.55, 0.55] }];
+    if (plan.crossWhileCalling) left.push({ t: 6200 }, { t: 6800, tip: [cx - 0.55, 1.5] });
+    else left.push({ t: 3000, tip: [cx - 0.4, 0.52], roll: 10 }, { t: 3900, tip: [cx - 0.035, 0.47], roll: 28 }, { t: 4900 }, { t: 5500, tip: [cx - 0.5, 1.5], roll: 6 });
+    tracks.push({ side: "left", keys: left, seed: 5 });
   }
   return tracks;
 }
@@ -317,23 +314,34 @@ function tracksFor(view, plan, aspect) {
 const defaultAspect = (view) => (view === "mirror" ? 16 / 9 : 9 / 16);
 
 /**
- * Raw detections of a scripted performance, as the hand model would give them.
- * @param {View} view @param {string} which one of SCRIPTS[view]
- * @param {{ aspect?: number; noise?: number }} [options] noise is jitter in hand sizes
+ * Raw detections of hands that follow the given tracks, as the hand model would give them.
+ * @param {View} view @param {Track[]} tracks
+ * @param {{ aspect?: number; noise?: number; label?: (side: Side, t: number) => Side }} [options]
+ * noise is jitter in hand sizes; label lets a test make the model name the hands wrongly
  * @returns {(t: number) => Detection | null} null when the camera sees no hand
  */
-export function scriptedDetections(view, which, options = {}) {
+export function perform(view, tracks, options = {}) {
   const aspect = options.aspect ?? defaultAspect(view);
   const noise = options.noise ?? 0;
-  const tracks = tracksFor(view, planFor(which), aspect);
+  /** @type {Ready[]} */
+  const ready = tracks.map((tr) => ({ side: tr.side, keys: carry(tr.keys), lost: tr.lost ?? [], seed: tr.seed ?? 1 }));
   return (t) => {
     const hands = [];
-    for (const tr of tracks) {
+    for (const tr of ready) {
       const h = handAt(tr, t, view, aspect, noise);
-      if (h) hands.push({ label: tr.side, score: 0.97, points: h.points, world: h.world });
+      if (h) hands.push({ label: options.label ? options.label(tr.side, t) : tr.side, score: 0.97, points: h.points, world: h.world });
     }
     return hands.length ? { t, hands } : null;
   };
+}
+
+/**
+ * One of the named scripts as raw detections.
+ * @param {View} view @param {string} which one of SCRIPTS[view]
+ * @param {{ aspect?: number; noise?: number }} [options]
+ */
+export function scriptedDetections(view, which, options = {}) {
+  return perform(view, tracksFor(view, planFor(which), options.aspect ?? defaultAspect(view)), options);
 }
 
 /**

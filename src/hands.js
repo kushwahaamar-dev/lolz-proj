@@ -16,7 +16,7 @@ const MIN_SCORE = 0.4;
 const POSE_DEBOUNCE = 50; // a new pose must last this long to be reported
 
 /** One Euro filter settings, tuned in test/filter.test.js. Speed is in hand sizes per second. */
-export const FILTER = { minCutoff: 1.7, beta: 1.2, derivativeCutoff: 1 };
+export const FILTER = { minCutoff: 1, beta: 1, derivativeCutoff: 2 };
 
 // Finger bones in the model's numbering: knuckle, two joints, tip.
 const FINGERS = /** @type {const} */ ({
@@ -32,7 +32,7 @@ const CROSS = { enter: -0.25, leave: 0.1 };
 /** @param {number} dt seconds @param {number} cutoff Hz */
 const alpha = (dt, cutoff) => 1 / (1 + 1 / (2 * Math.PI * cutoff) / dt);
 
-class OneEuro {
+export class OneEuro {
   constructor() { this.t = -1; this.x = 0; this.dx = 0; }
   reset() { this.t = -1; }
   /** @param {number} v @param {number} t ms @param {number} scale one hand size in the unit of v */
@@ -130,7 +130,9 @@ export function createHands(view) {
       return toLeft < toRight ? [d, null] : [null, d];
     }
     const [a, b] = dets;
-    const order = (/** @type {typeof a} */ l, /** @type {typeof a} */ r) => (palmOf(l.points).x > palmOf(r.points).x ? 0.5 : 0);
+    // with no past to go on, the hand further left is the left one, whatever the model called it
+    const fresh = t - slots[0].seen >= FORGET && t - slots[1].seen >= FORGET;
+    const order = (/** @type {typeof a} */ l, /** @type {typeof a} */ r) => (fresh && palmOf(l.points).x > palmOf(r.points).x ? 2 : 0);
     const ab = cost(a, slots[0], t) + cost(b, slots[1], t) + order(a, b);
     const ba = cost(b, slots[0], t) + cost(a, slots[1], t) + order(b, a);
     return ab <= ba ? [a, b] : [b, a];
@@ -194,7 +196,7 @@ export function createHands(view) {
     if (s.candidate !== s.pose && t - s.candidateSince >= POSE_DEBOUNCE) s.pose = s.candidate;
 
     const size = dist2(pts[0], pts[9]);
-    s.aim = aimOf(geo, metric, size, s.aim);
+    s.aim = aimOf(pts, geo, metric, s.aim);
     return {
       side: s.side, pose: s.pose, straight: { ...st },
       points: pts.map((p) => ({ x: p.x, y: p.y })),
@@ -226,10 +228,10 @@ export function createHands(view) {
  * Unit vector along the index and middle fingers, z towards the camera. Uses metres when there are any. Without them
  * the length that is missing from the picture says how far the fingers point along the view, and the model's own z says
  * which way.
- * @param {Point3[]} geo @param {boolean} metric @param {number} size @param {Point3} previous
+ * @param {Point3[]} pts @param {Point3[]} geo @param {boolean} metric @param {Point3} previous
  * @returns {Point3}
  */
-function aimOf(geo, metric, size, previous) {
+function aimOf(pts, geo, metric, previous) {
   const mean = (/** @type {Point3[]} */ g, /** @type {number} */ i, /** @type {number} */ j) => ({
     x: (g[i].x + g[j].x) / 2, y: (g[i].y + g[j].y) / 2, z: (g[i].z + g[j].z) / 2,
   });
@@ -237,7 +239,9 @@ function aimOf(geo, metric, size, previous) {
   let x = to.x - from.x, y = to.y - from.y, z = -(to.z - from.z);
   if (!metric) {
     const flat = Math.hypot(x, y);
-    const reach = 0.85 * size; // knuckles to tips, in hand sizes, with the fingers flat to the view
+    // the knuckle line does not shorten when the fingers tip towards or away from the camera; the fingers are about 1.4
+    // of it long, and the first 8% of shortening is just the shape of a hand
+    const reach = 1.4 * 0.92 * dist2(pts[5], pts[17]);
     const along = Math.min(1, flat / Math.max(reach, 1e-6));
     const depth = Math.sqrt(1 - along * along);
     const dir = Math.hypot(x, y) > 1e-9 ? [x / Math.hypot(x, y), y / Math.hypot(x, y)] : [0, -1];
