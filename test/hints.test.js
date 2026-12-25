@@ -1,0 +1,56 @@
+// @ts-check
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRitual } from "../src/ritual.js";
+import { scriptedHands } from "../src/script.js";
+import { hintFor, fixFor } from "../src/page/hints.js";
+
+/** The hints a take gives, in order, with repeats removed. @param {"mirror" | "window"} view @param {string} which */
+function hintsOf(view, which) {
+  const hands = scriptedHands(view, which), ritual = createRitual(view);
+  const seen = /** @type {string[]} */ ([]);
+  let lost = -Infinity;
+  for (let t = 0; t <= 10600; t += 1000 / 30) {
+    const s = ritual.step(hands(t), t);
+    if (s.happened.includes("lost")) lost = t;
+    const h = hintFor(s, t - lost);
+    if (h && seen[seen.length - 1] !== h) seen.push(h);
+  }
+  return seen;
+}
+
+test("a wrong pose names the hand and the finger", () => {
+  const seen = hintsOf("mirror", "wrong-pose").join("\n");
+  assert.match(seen, /Right hand: fold your ring finger\./);
+});
+
+test("fixFor says which finger, and nothing when the pose is right", () => {
+  const base = { side: /** @type {const} */ ("left"), pose: /** @type {const} */ ("other") };
+  const hand = (/** @type {Partial<Record<string, boolean>>} */ s) => /** @type {any} */ ({ ...base, straight: { thumb: false, index: true, middle: true, ring: false, little: false, ...s } });
+  assert.equal(fixFor(hand({}), "mirror"), null);
+  assert.equal(fixFor(hand({ little: true }), "mirror"), "Left hand: fold your little finger.");
+  assert.equal(fixFor(hand({ ring: true, little: true }), "mirror"), "Left hand: fold your ring and little fingers.");
+  assert.equal(fixFor(hand({ middle: false }), "window"), "straighten your middle finger.");
+  assert.equal(fixFor(hand({ index: false, middle: false }), "mirror"), "Left hand: raise your index and middle fingers.");
+});
+
+test("a good take is told what to do next, one thing at a time", () => {
+  const seen = hintsOf("mirror", "uncross-aside");
+  const at = (/** @type {RegExp} */ re) => seen.findIndex((h) => re.test(h));
+  assert.ok(at(/Raise both hands/) >= 0);
+  assert.ok(at(/Bring your fingertips together/) > at(/Raise both hands/));
+  assert.ok(at(/Hold still/) > at(/Touch your fingertips|Bring your fingertips/));
+  assert.ok(at(/Open your hand to let go/) > at(/Hold still/));
+  assert.ok(at(/Now uncross/) > at(/Open your hand to let go/));
+  for (const h of seen) assert.equal(h.split("\n").length, 1);
+});
+
+test("a lost hand says so", () => {
+  assert.ok(hintsOf("mirror", "lost-long").some((h) => /I lost your hand/.test(h)));
+});
+
+test("the one-hand view asks for a V", () => {
+  const seen = hintsOf("window", "uncross-away");
+  assert.ok(seen.some((h) => /V sign/.test(h)));
+  assert.ok(seen.some((h) => /Close the V|closing the V|close the V/i.test(h)));
+});

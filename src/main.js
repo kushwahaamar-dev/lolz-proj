@@ -19,7 +19,7 @@ import { cameraProblem, noWebGL, downloadFailed, cameraLost, trackerFailed } fro
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const query = new URLSearchParams(location.search);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const phone = matchMedia("(pointer: coarse)").matches;
+const phone = matchMedia("(pointer: coarse), (hover: none)").matches;
 
 const soundBox = /** @type {HTMLInputElement} */ ($("sound"));
 const flashBox = /** @type {HTMLInputElement} */ ($("flash"));
@@ -44,16 +44,27 @@ pauseBtn.addEventListener("click", () => { paused = !paused; front.set(!paused);
 
 /** The real parts when their files exist, the stand-ins when not. @returns {Promise<Parts>} */
 async function loadParts() {
-  /** @param {string} file @param {string} name */
-  const pick = async (file, name) => {
-    try { return (await import(/* webpackIgnore: true */ new URL(file, import.meta.url).href))[name]; } catch { return undefined; }
+  /** @param {string[]} files @param {string} name */
+  const pick = async (files, name) => {
+    for (const file of files) {
+      try { return (await import(/* webpackIgnore: true */ new URL(file, import.meta.url).href))[name]; } catch { /* not written yet, try the next */ }
+    }
+    return undefined;
   };
-  const [tracker, stage, sound, take] = await Promise.all([pick("./tracker.js", "createTracker"), pick("./stage/index.js", "createStage"), pick("./sound.js", "createSound"), pick("./take.js", "createTake")]);
+  const [tracker, stage, sound, take] = await Promise.all([
+    pick(["./tracker.js"], "createTracker"), pick(["./stage/index.js", "./stage/stage.js"], "createStage"),
+    pick(["./sound.js"], "createSound"), pick(["./take.js"], "createTake"),
+  ]);
   return {
     createTracker: tracker ?? standins.createTracker, createStage: stage ?? standins.createStage,
     createSound: sound ?? standins.createSound, createTake: take ?? standins.createTake,
   };
 }
+/** Loaded as soon as the person shows interest in the button, so the sound can start inside their click. */
+/** @type {Promise<Parts> | null} */ let warming = null;
+/** @type {Parts | null} */ let warm = null;
+function warmUp() { warming ??= loadParts().then((p) => (warm = p)); }
+for (const ev of ["pointerenter", "focusin", "touchstart"]) $("start").addEventListener(ev, warmUp, { once: true, passive: true });
 
 const say = $("say");
 const live = $("live");
@@ -111,7 +122,11 @@ async function start(which) {
   starting = true; cancelled = false; view = which;
   /** @type {MediaStream | null} */ let stream = null;
   /** @param {import("./page/errors.js").Problem | null} p */
-  const fail = (p) => { stream?.getTracks().forEach((t) => t.stop()); setLoading(false); starting = false; if (p) session.problem(p); };
+  const fail = (p) => { stream?.getTracks().forEach((t) => t.stop()); earlySound?.stop(); setLoading(false); starting = false; if (p) session.problem(p); };
+  // sound has to start inside the click; the parts are ready by now when the pointer was over the button first
+  /** @type {Sound | null} */
+  let earlySound = null;
+  if (warm) { earlySound = warm.createSound(); earlySound.set(soundBox.checked); void wait(earlySound.start()); }
   try {
     setLoading(true, "Waiting for the camera. Your browser will ask first.", 0);
     if (!hasWebGL2()) return fail(noWebGL);
@@ -127,21 +142,24 @@ async function start(which) {
     await video.play().catch(() => {});
 
     setLoading(true, "Loading hand tracking", 0);
-    const parts = await loadParts();
+    warmUp();
+    const parts = await warming ?? standins;
     const tracker = parts.createTracker(which);
     try { await tracker.load((f) => { setLoading(true, `Loading hand tracking, ${Math.round(f * 100)} percent`, f); }); } catch { return fail(downloadFailed); }
     if (cancelled) { tracker.close(); return fail(null); }
 
     session.start(reduced);
     session.setSwitches(soundBox.checked, flashBox.checked);
-    const stage = parts.createStage(session.canvas);
+    /** @type {Stage} */
+    let stage;
+    try { stage = parts.createStage(session.canvas); } catch (err) { console.error(err); session.stop(); earlySound?.stop(); return fail(noWebGL); }
     stage.set({ flashes: flashBox.checked });
-    const sound = parts.createSound();
+    const sound = earlySound ?? parts.createSound();
     sound.set(soundBox.checked);
     const take = parts.createTake(session.canvas, sound.stream);
     stage.resize();
     const onGesture = () => { void wait(sound.start()); };
-    onGesture();
+    if (!earlySound) onGesture();
     live.addEventListener("pointerdown", onGesture, { once: true });
     run = { stream, video, tracker, stage, sound, take, raf: 0, running: true, stopGestureListener: () => live.removeEventListener("pointerdown", onGesture) };
     stream.getVideoTracks()[0].addEventListener("ended", () => { if (run) { stopRun(); session.stop(); showFront(); session.problem(cameraLost); } });
@@ -171,7 +189,7 @@ function loop(r, which) {
 
   const onVisible = () => {
     if (document.hidden) return;
-    hands = createHands(which); ritual = createRitual(which); current = [];
+    hands = createHands(which); ritual = createRitual(which); current = []; r.stage.reset?.();
     if (recording) { r.take.drop(); recording = false; }
     session.notice("Welcome back. Raise your hands to start again.");
   };
@@ -233,7 +251,7 @@ function stopRun() {
   run.running = false;
   cancelAnimationFrame(run.raf);
   run.stopGestureListener();
-  run.take.drop(); run.sound.stop(); run.tracker.close();
+  run.take.drop(); run.sound.stop(); run.tracker.close(); run.stage.dispose?.();
   run.stream.getTracks().forEach((t) => t.stop());
   run.video.srcObject = null;
   run = null;

@@ -14,6 +14,8 @@ import { fill, drawSheet } from "./timesheet.js";
 const TAKES = /** @type {{ view: import("../types").View; which: string }[]} */ ([{ view: "mirror", which: "uncross-aside" }, { view: "mirror", which: "open-at-camera" }]);
 /** Where in the take to stand when motion is off: Purple held, aim shown. */
 const STILL = 5 * FPS;
+/** The page opens a moment before the fingertips touch, which is also where the poster in the CSS was drawn. */
+export const OPENING = 90;
 const HEAL = 3000;
 const CX = 16 / 18;
 /** The frame shows a window one unit wide, centred where the hands meet; this is how far it is zoomed in. @param {number} aspect */
@@ -36,9 +38,7 @@ export function createFront(dom) {
   let pal = palette(dom.sheet);
   let dpr = 1, fw = 0, fh = 0, tw = 0, th = 0;
   let takeNo = -1, run = /** @type {Run} */ (buildRun("mirror", "uncross-aside")), cells = fill(run);
-  let playing = !dom.still, raf = 0, origin = 0, held = 0, lastKey = "", burning = false, hiddenAt = 0;
-  /** @type {{ x: number; y: number; r: number } | null} */
-  let hand = null;
+  let playing = !dom.still, raf = 0, origin = 0, held = 0, lastKey = "", burning = false;
 
   function nextTake() {
     takeNo = (takeNo + 1) % TAKES.length;
@@ -47,7 +47,7 @@ export function createFront(dom) {
     for (const c of dom.cuts) c.textContent = String(takeNo + 1);
   }
   nextTake();
-  if (dom.still) held = STILL;
+  held = dom.still ? STILL : OPENING;
 
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -157,10 +157,9 @@ export function createFront(dom) {
 
   new ResizeObserver(resize).observe(dom.sheet);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { hiddenAt = performance.now(); playing && cancelAnimationFrame(raf), (raf = 0); }
+    if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
     else if (playing) { origin = 0; start(); }
   });
-  void hiddenAt; void hand;
   resize();
   if (playing) start();
 

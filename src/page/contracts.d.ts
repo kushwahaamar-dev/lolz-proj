@@ -9,7 +9,11 @@ export interface Tracker {
 export interface Stage {
   draw(scene: Scene, picture: CanvasImageSource): void;
   resize(): void;
-  set(options: { flashes?: boolean; quality?: number }): void;
+  set(options: { flashes?: boolean; quality?: "auto" | 0 | 1 | 2 | 3 }): void;
+  /** Forget holes and flashes, for when the clock jumped. */
+  reset?(): void;
+  /** Give the graphics memory back. */
+  dispose?(): void;
 }
 export interface Sound {
   start(): Promise<void> | void;

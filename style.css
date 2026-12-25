@@ -54,14 +54,15 @@ button, input { font: inherit; color: inherit; }
 
 /* the frame and the box under it */
 .plate { min-width: 0; }
-.frame { position: relative; aspect-ratio: 5 / 4; border: 2px solid var(--graphite); background: var(--paper); overflow: hidden; }
+.frame { position: relative; aspect-ratio: 5 / 4; border: 2px solid var(--graphite); background: var(--paper) url(poster-light.webp) center / cover no-repeat; overflow: hidden; }
 .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+@media (prefers-color-scheme: dark) { .frame { background-image: url(poster-dark.webp); } }
 .safe { position: absolute; inset: 6%; border: 1px dashed var(--sheet-line); pointer-events: none; z-index: 1; }
 .cutbox { display: grid; grid-template-columns: 2.2fr 0.6fr 0.9fr; border: 2px solid var(--graphite); border-top: 0; font-size: 0.95rem; }
 .cutbox .cell { margin: 0; padding: 5px 10px 7px; border-left: 1px solid var(--graphite); font-weight: 700; display: flex; flex-direction: column; min-width: 0; }
 .cutbox .cell:first-child { border-left: 0; }
 .cutbox output { font-variant-numeric: tabular-nums; }
-.tag { font-weight: 400; font-size: 0.875rem; color: var(--graphite); }
+.tag { font-weight: 400; font-size: 0.875rem; color: var(--graphite); white-space: nowrap; }
 .tag b { font-weight: 400; margin-left: 0.4em; color: var(--pencil-red); }
 
 /* the words */
@@ -95,13 +96,13 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 .choice b { display: block; }
 .choice small { display: block; font-size: 0.9375rem; }
 .choice:has(input:checked) { box-shadow: 4px 4px 0 var(--pencil-blue); background: var(--paper-low); }
-@media (pointer: coarse) { .cameras { display: grid; } }
+@media (pointer: coarse), (hover: none) { .cameras { display: grid; } }
 
 /* the time sheet lies next to the sheet */
 .timesheet {
   flex: 0 0 214px; margin: 36px 0 24px -26px; align-self: stretch;
   background: var(--paper-low); border: 1px solid #0003; transform: rotate(1.4deg); transform-origin: top left;
-  box-shadow: 0 14px 40px #0007; display: grid; grid-template-rows: auto auto 1fr; font-size: 0.75rem; color: var(--graphite); overflow: hidden;
+  box-shadow: 0 14px 40px #0007; display: grid; grid-template-rows: auto auto 1fr; font-size: 0.875rem; color: var(--graphite); overflow: hidden;
 }
 .timesheet header { display: flex; justify-content: space-between; padding: 8px 10px; border-bottom: 2px solid var(--graphite); font-weight: 700; }
 .timesheet .cols { display: grid; grid-template-columns: 30px 30px 30px 30px 1fr; padding: 4px 4px 4px 4px; border-bottom: 1px solid var(--graphite); font-weight: 700; }
@@ -113,6 +114,15 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 
 @media (min-width: 1181px) { .sheet { padding-right: 56px; } }
 @media (max-width: 1180px) { .timesheet { display: none; } }
+@media (max-width: 700px) { .tag b { display: none; } .cutbox { grid-template-columns: 1.7fr 0.7fr 0.9fr; } }
+@media (max-width: 520px) {
+  .sheet { padding-top: 36px; padding-bottom: 18px; }
+  .frame { aspect-ratio: 4 / 3; }
+  h1 { font-size: 1.85rem; }
+  .lead { font-size: 1.0625rem; margin-bottom: 1em; }
+  .go { width: 100%; position: sticky; bottom: 12px; z-index: 2; box-shadow: 0 0 0 2px var(--paper), 5px 5px 0 2px var(--pencil-blue), 8px 8px 0 2px var(--pencil-red); }
+  .start { justify-items: stretch; }
+}
 @media (max-width: 880px) {
   .page { grid-template-columns: 1fr; }
   .sheet { padding-top: 40px; }

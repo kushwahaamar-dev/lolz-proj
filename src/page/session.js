@@ -32,8 +32,6 @@ function h(tag, attrs = {}, kids = []) {
  */
 export function createSession(root, say, on) {
   const stagehost = h("div", { class: "stagehost" });
-  const canvas = /** @type {HTMLCanvasElement} */ (h("canvas", { id: "stage", "aria-hidden": "true" }));
-  stagehost.append(canvas);
 
   const soundBtn = h("button", { type: "button", class: "chip", "aria-pressed": "true" }, ["Sound on"]);
   const flashBtn = h("button", { type: "button", class: "chip", "aria-pressed": "true" }, ["Flash on"]);
@@ -91,9 +89,11 @@ export function createSession(root, say, on) {
   }
 
   return {
-    canvas,
+    /** A fresh canvas for every session, because a canvas keeps the kind of context it first gave. */
+    get canvas() { return /** @type {HTMLCanvasElement} */ (stagehost.querySelector("canvas")); },
     /** @param {boolean} reduced */
     start(reduced) {
+      stagehost.replaceChildren(h("canvas", { "aria-hidden": "true" }));
       root.hidden = false; root.classList.toggle("calm", reduced);
       sound = true; flash = !reduced;
       soundBtn.setAttribute("aria-pressed", "true"); soundBtn.textContent = "Sound on";
@@ -113,7 +113,7 @@ export function createSession(root, say, on) {
     update(scene, now) {
       if (scene.happened.includes("lost")) lostAt = now;
       for (const w of /** @type {const} */ (["blue", "red", "purple"])) if (scene.happened.includes(w)) word(w);
-      const want = hintFor(scene, now - lostAt);
+      const want = after.hidden ? hintFor(scene, now - lostAt) : "";
       if (want !== pending) { pending = want; since = now; }
       if (pending !== shown && (pending === "" || now - since >= HINT_HOLD)) {
         shown = pending; hint.textContent = shown; hint.hidden = shown === "";
