@@ -23,8 +23,6 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import List, Optional, Tuple
 
-# ─── Constants ───────────────────────────────────────────────────────────────
-
 BLUE_CORE = (255, 180, 50)       # BGR — bright cyan-blue
 BLUE_GLOW = (255, 130, 0)       # BGR — deep blue glow
 RED_CORE = (60, 60, 255)        # BGR — bright red
@@ -39,13 +37,7 @@ CHARGE_TIME = 0.6
 SHOOT_SEPARATION_THRESHOLD = 200
 BEAM_DURATION = 1.8
 COOLDOWN_DURATION = 0.8
-PARTICLE_COUNT_BLUE = 150
-PARTICLE_COUNT_RED = 150
-PARTICLE_COUNT_PURPLE = 300
-BEAM_PARTICLES = 500
 
-
-# ─── Enums ───────────────────────────────────────────────────────────────────
 
 class TechniqueState(Enum):
     IDLE = auto()
@@ -57,8 +49,6 @@ class TechniqueState(Enum):
     SHOOTING = auto()
     COOLDOWN = auto()
 
-
-# ─── Data Classes ────────────────────────────────────────────────────────────
 
 @dataclass
 class Particle:
@@ -85,18 +75,6 @@ class Particle:
     def alive(self) -> bool:
         return self.lifetime > 0
 
-
-@dataclass
-class BeamSegment:
-    x: float
-    y: float
-    radius: float
-    alpha: float
-    speed: float
-    angle: float
-
-
-# ─── Particle System ────────────────────────────────────────────────────────
 
 class ParticleSystem:
     def __init__(self):
@@ -147,7 +125,6 @@ class ParticleSystem:
             self.particles.append(Particle(px, py, vx, vy, lifetime, lifetime, shade, size))
 
     def emit_beam_trail(self, x: float, y: float, angle: float, count: int = 20):
-        """Beam trail particles shooting in a direction."""
         for _ in range(count):
             spread = random.uniform(-0.4, 0.4)
             a = angle + spread
@@ -160,7 +137,6 @@ class ParticleSystem:
             self.particles.append(Particle(x, y, vx, vy, lifetime, lifetime, shade, size))
 
     def emit_destruction_burst(self, cx: float, cy: float, count: int = 100):
-        """Massive burst when beam fires."""
         for _ in range(count):
             angle = random.uniform(0, 2 * math.pi)
             speed = random.uniform(100, 600)
@@ -192,8 +168,6 @@ class ParticleSystem:
                     tc = tuple(int(c * trail_alpha) for c in p.color)
                     cv2.circle(overlay, (int(tx), int(ty)), tr, tc, -1)
 
-
-# ─── Glow Renderer ──────────────────────────────────────────────────────────
 
 class GlowRenderer:
     """Renders glow effects by drawing on a black layer, blurring, and compositing."""
@@ -229,7 +203,6 @@ class GlowRenderer:
     def draw_beam(overlay: np.ndarray, start_x: int, start_y: int,
                   angle: float, length: float, progress: float,
                   width: int = 30):
-        """Draw the Hollow Purple beam."""
         current_len = length * min(1.0, progress * 2.5)
         end_x = int(start_x + math.cos(angle) * current_len)
         end_y = int(start_y + math.sin(angle) * current_len)
@@ -262,11 +235,7 @@ class GlowRenderer:
         return result
 
 
-# ─── Hand Analyzer ───────────────────────────────────────────────────────────
-
 class HandAnalyzer:
-    """Extracts meaningful data from MediaPipe hand landmarks."""
-
     @staticmethod
     def get_palm_center(landmarks, w: int, h: int) -> Tuple[int, int]:
         indices = [0, 5, 9, 13, 17]
@@ -296,16 +265,8 @@ class HandAnalyzer:
         tip_indices = [4, 8, 12, 16, 20]
         return [(int(landmarks[i].x * w), int(landmarks[i].y * h)) for i in tip_indices]
 
-    @staticmethod
-    def get_wrist(landmarks, w: int, h: int) -> Tuple[int, int]:
-        return (int(landmarks[0].x * w), int(landmarks[0].y * h))
-
-
-# ─── HUD Overlay ─────────────────────────────────────────────────────────────
 
 class HUD:
-    """Heads-up display with technique names and state info."""
-
     @staticmethod
     def draw(frame: np.ndarray, state: TechniqueState, charge_pct: float = 0):
         h, w = frame.shape[:2]
@@ -395,11 +356,7 @@ class HUD:
         cv2.line(frame, (w - 10, h - 10), (w - 10, h - 10 - length), color, t)
 
 
-# ─── Screen Effects ──────────────────────────────────────────────────────────
-
 class ScreenEffects:
-    """Full-screen effects: flash, shake, vignette."""
-
     @staticmethod
     def flash(frame: np.ndarray, intensity: float, color: Tuple = WHITE) -> np.ndarray:
         if intensity <= 0:
@@ -444,8 +401,6 @@ class ScreenEffects:
             cv2.line(overlay, (x1, y1), (x2, y2), WHITE, 1)
 
 
-# ─── Finger Energy Threads ──────────────────────────────────────────────────
-
 class FingerEnergyThreads:
     """Draw energy arcs from fingertips toward palm — anime-style cursed energy flow."""
 
@@ -473,8 +428,6 @@ class FingerEnergyThreads:
             glow_r = int(3 + 2 * math.sin(pulse * 8 + i))
             cv2.circle(overlay, (tx, ty), glow_r, color, -1)
 
-
-# ─── Main Application ───────────────────────────────────────────────────────
 
 class HollowPurpleApp:
     def __init__(self):
@@ -517,9 +470,6 @@ class HollowPurpleApp:
         self.shake_intensity = 0.0
 
         self.merge_center = (0, 0)
-        self.purple_orb_radius = 0
-
-        self.frame_count = 0
 
     def _process_hands(self, frame: np.ndarray):
         h, w = frame.shape[:2]
@@ -724,7 +674,6 @@ class HollowPurpleApp:
         if self.state == TechniqueState.CHARGING:
             cx, cy = self.merge_center
             r = int(20 + 30 * self.charge_progress)
-            self.purple_orb_radius = r
             self.glow.draw_orb(overlay, cx, cy, r, PURPLE_CORE, PURPLE_GLOW, self.pulse)
             self.glow.draw_energy_ring(overlay, cx, cy, r + 20, PURPLE_BEAM,
                                        self.pulse * 2, 3)
@@ -800,7 +749,6 @@ class HollowPurpleApp:
             dt = now - self.prev_time
             self.prev_time = now
             self.pulse += dt
-            self.frame_count += 1
 
             self._process_hands(frame)
 
@@ -828,8 +776,6 @@ class HollowPurpleApp:
         cv2.destroyAllWindows()
         self.hands.close()
 
-
-# ─── Entry Point ─────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
     app = HollowPurpleApp()
