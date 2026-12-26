@@ -61,6 +61,15 @@ export function createSession(root, say, on) {
   root.append(stagehost, traceCanvas, bar, hint, words, after, replay);
   document.body.append(problemBox);
 
+  /** Everything behind the dialog is out of reach while it shows. @param {boolean} on */
+  function freezeBehind(on) { root.inert = on; const desk = document.getElementById("desk"); if (desk) desk.inert = on; }
+  /** What Escape does: the dialog's own way back if it has one, else it just closes. @type {(() => void) | null} */
+  let escape = null;
+  function closeProblem() { problemBox.hidden = true; freezeBehind(false); escape = null; }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !problemBox.hidden) { const go = escape; closeProblem(); if (go) go(); else back?.focus(); }
+  });
+
   let sound = true, flash = true;
   let shown = "", pending = "", since = 0, lostAt = -Infinity, noticeUntil = 0, noticeFresh = false, lostWrong = false;
   /** @type {HTMLElement | null} */ let back = null;
@@ -109,10 +118,10 @@ export function createSession(root, say, on) {
       trace = createTrace(traceCanvas, reduced);
       showSwitches(true, !reduced);
       shown = pending = ""; hint.hidden = true; hint.textContent = "";
-      words.replaceChildren(); after.hidden = true; problemBox.hidden = true; hideReplay();
+      words.replaceChildren(); after.hidden = true; closeProblem(); hideReplay();
       leaveBtn.focus();
     },
-    stop() { trace.clear(); root.hidden = true; words.replaceChildren(); after.hidden = true; problemBox.hidden = true; hideReplay(); },
+    stop() { trace.clear(); root.hidden = true; words.replaceChildren(); after.hidden = true; closeProblem(); hideReplay(); },
     /** Set the two switches to the choices made on the front page. @param {boolean} s @param {boolean} f */
     setSwitches: showSwitches,
     /** @param {Scene} scene @param {number} now */
@@ -151,14 +160,13 @@ export function createSession(root, say, on) {
       const label = { again: "Try again", other: "Use the other camera", back: "Back to the drawing" };
       const buttons = p.actions.map((a) => {
         const b = h("button", { type: "button", class: a === "back" ? "big quiet" : "big" }, [label[a]]);
-        b.onclick = () => { problemBox.hidden = true; if (a === "again") on.retry(); else if (a === "other") on.other(); else on.leave(); };
+        b.onclick = () => { closeProblem(); if (a === "again") on.retry(); else if (a === "other") on.other(); else on.leave(); };
         return b;
       });
       slip.replaceChildren(h("h2", { id: "problem-title" }, [p.title]), h("p", { id: "problem-text" }, [p.text]), h("div", { class: "row" }, buttons));
-      problemBox.hidden = false;
+      escape = p.actions.includes("back") ? on.leave : null;
+      problemBox.hidden = false; freezeBehind(true);
       buttons[0].focus();
     },
-    hasProblem() { return !problemBox.hidden; },
-    restoreFocus() { back?.focus(); },
   };
 }

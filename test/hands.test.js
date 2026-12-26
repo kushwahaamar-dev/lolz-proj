@@ -163,3 +163,20 @@ test("garbage in does not throw", () => {
   hands.update(null, 5);
   assert.ok(true);
 });
+
+test("window: with two hands in view, the one that was being followed stays the one, whichever the model scores higher", () => {
+  const near = still("window", "right", "two", { tip: [0.5, 0.5] });
+  const far = still("window", "right", "two", { tip: [0.85, 0.5], size: 0.3 });
+  const hands = createHands("window");
+  /** @param {number} t @param {number} scoreNear */
+  const both = (t, scoreNear) => {
+    const a = near(t), b = far(t);
+    if (!a || !b) return null;
+    a.hands[0].score = scoreNear; b.hands[0].score = 0.9;
+    return { t, hands: [a.hands[0], b.hands[0]] };
+  };
+  let x = 0;
+  for (let t = 0; t <= 600; t += 33) hands.update(near(t), t);
+  for (let t = 633; t <= 900; t += 33) x = hands.update(both(t, 0.6), t)[0].palm.x;
+  assert.ok(x < 0.7, `followed the far hand: palm at ${x}`);
+});

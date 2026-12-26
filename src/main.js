@@ -196,7 +196,13 @@ function loop(r, which) {
   let busy = false, errors = 0, last = 0, skipped = 0;
   let recording = false, released = false, landedAt = 0;
   let pictureAt = performance.now(), pictureTime = -1;
-  const ro = new ResizeObserver(() => r.stage.resize());
+  // a recording cannot change its picture size half way (a phone turned on its side), so that take is dropped
+  let takeSize = "";
+  const sizeNow = () => `${session.canvas.clientWidth}x${session.canvas.clientHeight}`;
+  const ro = new ResizeObserver(() => {
+    r.stage.resize();
+    if (recording && sizeNow() !== takeSize) { r.take.drop(); recording = false; }
+  });
   ro.observe(session.canvas);
 
   const onVisible = () => {
@@ -239,7 +245,7 @@ function loop(r, which) {
     const h = scene.happened;
     if (!recording && (h.includes("blue") || h.includes("red"))) {
       session.showAfter(false); r.take.forget();
-      r.take.begin(); recording = true; released = false; landedAt = 0;
+      r.take.begin(); recording = true; takeSize = sizeNow(); released = false; landedAt = 0;
     }
     if (h.includes("release")) released = true;
     if (h.includes("landed")) landedAt = now;
