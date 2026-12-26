@@ -145,6 +145,12 @@ export function createTrace(canvas, still) {
         }
       }
       ctx.globalAlpha = 1;
+      // Purple is an absence: no outline shows through its heart
+      if (scene.purple) {
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.beginPath(); ctx.arc(scene.purple.x * short, scene.purple.y * short, scene.purple.r * short * 0.95, 0, 7); ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
+      }
     },
     clear() { ctx.clearRect(0, 0, canvas.width, canvas.height); },
   };

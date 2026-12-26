@@ -261,7 +261,8 @@ function tracksFor(view, plan, width, height) {
   const mirror = view === "mirror";
   const size = mirror ? 0.2 : 0.3;
   const calling = mirror ? "two" : "vee";
-  const roll = plan.goes === "aside" ? 75 : mirror ? -8 : 0;
+  // aside points left across the room, so the trench crosses what the picture is about
+  const roll = plan.goes === "aside" ? -75 : mirror ? -8 : 0;
   const pitch = plan.goes === "at-camera" ? 58 : plan.goes === "away" ? -28 : 0;
   /** @type {[number, number]} */ const touch = mirror ? [cx + 0.035, 0.47] : [cx, 0.45];
   const born = mirror ? 4050 : 3700;

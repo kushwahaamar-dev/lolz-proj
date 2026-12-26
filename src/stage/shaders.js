@@ -42,25 +42,39 @@ uniform vec4 uA;      // capsule start xy, end zw
 uniform vec2 uCap;    // radius, largest radius that counts for the healing front
 uniform vec2 uLand;   // time of landing (seconds, hole clock), healing seconds
 out vec4 o;
-float seg(vec2 p, vec2 a, vec2 b, out float h) {
-  vec2 pa = p - a, ba = b - a;
-  h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
-  return length(pa - ba * h);
-}
+float nz1(vec3 p) { return texture(uNoise, p).r; }
 void main() {
   vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uView;
-  float h;
-  float d = seg(p, uA.xy, uA.zw, h);
-  // a trench is full width at the ball and narrows to just over half behind it; a ball is round
-  bool trench = dot(uA.zw - uA.xy, uA.zw - uA.xy) > 1e-5;
-  float rad = trench ? uCap.x * mix(0.55, 1.0, h) : uCap.x;
-  float tear = texture(uNoise, vec3(p * 5.0, 0.3)).r - 0.5;
-  d += tear * 0.16 * min(uCap.x, 0.3);
-  // the front end is ragged
-  if (trench) d += (texture(uNoise, vec3(p * 13.0, 0.7)).g - 0.35) * 0.32 * uCap.x * smoothstep(0.8, 1.0, h);
+  vec2 ab = uA.zw - uA.xy;
+  float len = length(ab);
+  bool trench = len * len > 1e-5;
+  float tear = nz1(vec3(p * 5.0, 0.3)) - 0.5;
+  float rad = uCap.x, d, s = 0.0;
+  if (trench) {
+    vec2 ax = ab / len, pa = p - uA.xy;
+    s = dot(pa, ax);
+    float l = abs(dot(pa, vec2(-ax.y, ax.x)));
+    // widest where Purple left, narrower and wavering further on; the numbers use distance, not the length so far, so a
+    // pixel written early is written again with the same value
+    float wob = texture(uNoise, vec3(s * 2.3, uA.x * 3.1 + uA.y * 1.7, 0.45)).g - 0.5;
+    rad = uCap.x * mix(1.0, 0.42, smoothstep(0.0, 1.8, s)) * (1.0 + 0.55 * wob);
+    d = l + tear * 0.16 * min(uCap.x, 0.3);
+    // the start is torn, not capped
+    float ragged = (texture(uNoise, vec3(p * 8.0, 0.7)).g - 0.5) * 1.7 * uCap.x + (texture(uNoise, vec3(p * 29.0, 0.2)).r - 0.5) * 0.7 * uCap.x;
+    if (s < -0.05 * uCap.x + ragged) discard;
+    // the leading end, which the ball hides while it flies, is torn too
+    if (s > len) d = length(pa - ab) + (texture(uNoise, vec3(p * 13.0, 0.7)).g - 0.35) * 0.32 * uCap.x;
+  } else {
+    d = length(p - uA.xy) + tear * 0.16 * min(uCap.x, 0.3);
+  }
   if (d >= rad) discard;
   float depth = clamp(1.0 - d / min(rad, uCap.y), 0.0, 1.0);
-  o = vec4(uLand.x + depth * uLand.y * 0.86, 0.0, 0.0, 1.0);
+  // the picture comes back from the lip in ragged patches, the end nearest the hand first
+  float chunk = smoothstep(0.2, 0.8, 0.65 * nz1(vec3(p * 2.6, 0.15)) + 0.35 * texture(uNoise, vec3(p * 6.5, 0.5)).g);
+  float along = trench ? clamp(s / 1.8, 0.0, 1.0) : 0.0;
+  float v = 0.1 + 0.9 * (0.34 * depth + 0.5 * chunk + 0.16 * along);
+  // red: the second the picture comes back, green: how far inside the edge this is, in view units
+  o = vec4(uLand.x + v * uLand.y * 0.86, rad - d, 0.0, 1.0);
 }`;
 
 export const SCENE = HEAD + PICTURE + `
@@ -73,6 +87,8 @@ uniform vec4 uAim;                  // x, y, radius, level
 uniform float uHoleT;               // hole clock now
 uniform float uHoleOn;
 uniform float uDim;
+uniform vec3 uDrainAt;              // where it is taken to: x, y, radius
+uniform float uDrain;               // how much of the room Purple has taken, 0..1
 uniform float uFlash;
 uniform vec2 uFlashAt;
 uniform float uCalm;
@@ -237,7 +253,7 @@ void main() {
     fm = p; base = vec3(0.0);
   } else if (uPurple.w > 0.0 && rP < 14.0 * Rp) {
     vec3 acc = vec3(0.0), ws = vec3(0.0);
-    float sm = 0.16 * smoothstep(5.0 * Rp, 1.0 * Rp, rP);
+    float sm = (0.16 + 0.3 * uDrain) * smoothstep(7.0 * Rp, 1.0 * Rp, rP);
     fm = p;
     for (int k = 0; k < 8; k++) {
       if (k >= uTaps) break;
@@ -263,6 +279,12 @@ void main() {
   }
 
   vec3 lit = base * uDim;
+  // Purple takes the light and the colour of the room towards itself, and keeps a little of both near its rim
+  if (uDrain > 0.001) {
+    float near = exp(-max(length(p - uDrainAt.xy) / uDrainAt.z - 1.0, 0.0) * 0.9);
+    lit = mix(vec3(luma(lit)), lit, mix(1.0, mix(0.4, 1.0, near), uDrain));
+    lit *= mix(1.0, mix(0.42, 0.85, near * near), uDrain);
+  }
   // Blue is a sink: a dark ring just outside it. Red sends thin white rings outward.
   if (uBlue.w > 0.0) lit *= 1.0 - 0.42 * uBlue.w * exp(-pow((xB - 1.3) / 0.35, 2.0));
   if (uRed.w > 0.0) {
@@ -299,7 +321,7 @@ void main() {
     heart = 1.0 - smoothstep(h - aa, h + aa, x);
     taken = uPurple.w * smoothstep(3.6, 0.85, x);
     lit *= 1.0 - 0.9 * pow(taken, 1.2);
-    lit += base * VIOLET * 1.1 * uPurple.w * exp(-max(x - 1.0, 0.0) * 1.3) * smoothstep(0.84, 1.1, x);
+    lit += base * VIOLET * 0.3 * uPurple.w * exp(-max(x - 1.0, 0.0) * 2.4) * smoothstep(0.84, 1.1, x);
     float pw = uPurple.w;
     float ang = atan(dP.y, dP.x);
     // the rim: thin, white on the side the light turns to, violet on the other
@@ -309,7 +331,7 @@ void main() {
     vec3 rimCol = mix(vec3(0.7, 0.4, 1.4), vec3(1.8, 1.55, 2.3), side * side);
     add += rim * rimCol * (2.6 + 5.0 * side) * pw;
     add += exp(-pow((x - 0.8) / 0.012, 2.0)) * vec3(0.6, 0.3, 1.2) * 1.2 * pw * (0.4 + 0.6 * side);
-    add += exp(-pow((x - 0.93) / 0.12, 2.0)) * VIOLET * 1.0 * pw;
+    add += exp(-pow((x - 0.93) / 0.07, 2.0)) * VIOLET * 0.45 * pw;
     // a few long arcs that walk around it, each born, wandering and fading in turn
     for (int k = 0; k < 6; k++) {
       if (inHeart) break;
@@ -329,7 +351,7 @@ void main() {
       add += line * win * fade * mix(vec3(0.9, 0.55, 2.0), vec3(2.0, 1.8, 2.6), 1.0 - t) * 2.6 * pw;
     }
     // the wide halo
-    add += VIOLET * 0.2 * pw * exp(-max(x - 0.9, 0.0) * 0.7) * smoothstep(0.7, 0.92, x);
+    add += VIOLET * 0.035 * pw * exp(-max(x - 0.9, 0.0) * 1.2) * smoothstep(0.7, 0.92, x);
     // things pulled in
     int np = 8 + 4 * uOct;
     if (x < 5.0 && !inHeart) {
@@ -381,12 +403,13 @@ void main() {
   // the hole: black, with a torn edge that crawls and burns
   float voidness = 0.0;
   if (uHoleOn > 0.5) {
-    float tHeal = texture(uHole, vec2(p.x / uView.x, 1.0 - p.y / uView.y)).r;
+    vec2 hv = texture(uHole, vec2(p.x / uView.x, 1.0 - p.y / uView.y)).rg;
+    float tHeal = hv.x, inside = hv.y;
     float crawl = uT * (1.0 - 0.7 * calm);
     float nz = nR(vec3(p * 3.0, crawl * 0.1)) - 0.5;
     nz += 0.6 * (nR(vec3(p * 9.0, crawl * 0.3 + 2.0)) - 0.5);
     nz += 0.12 * (nR(vec3(p * 27.0, crawl * 0.7 + 4.0)) - 0.5);
-    float tear = clamp(0.014 * fwidth(tHeal) / pxl, 0.02, 0.5);
+    float tear = clamp(0.014 * fwidth(tHeal) / pxl, 0.02, 0.22);
     float f = tHeal + nz * 2.0 * tear - uHoleT;
     float fw = max(fwidth(f), 1e-5);
     float dist = f / fw;
@@ -397,16 +420,26 @@ void main() {
     float scorch = exp(-max(f, 0.0) / span) * smoothstep(-1.0, 1.0, dist);
     float glowOut = exp(-max(-f, 0.0) / (span * 1.5)) * smoothstep(1.0, -1.0, dist);
     float ember = step(0.99, h21(floor(p * 200.0) + floor(uT * 9.0))) * scorch;
+    // a second, thin lip just inside the edge, brighter where a crawling noise says so
+    float lipN = nR(vec3(p * 7.0, crawl * 0.45));
+    float lip2 = exp(-pow((inside / pxl - 4.0) / 1.2, 2.0)) * smoothstep(0.3, 0.8, lipN) * voidness;
+    // the burnt edge of the cut itself, bright and torn, until the picture reaches it
+    float burn = exp(-pow(inside / (2.2 * pxl), 2.0)) * voidness * (0.55 + 0.9 * lipN) * step(0.0001, tHeal);
     float on = step(0.0001, tHeal);
+    // the picture that comes back arrives with a colour fringe
+    vec2 gd = normalize(vec2(dFdx(f), -dFdy(f)) + 1e-9);
+    float fr = exp(-pow(dist / 6.0, 2.0)) * step(dist, 0.0) * on;
+    vec3 shifted = vec3(pic(fm + gd * 0.008).r, pic(fm).g, pic(fm - gd * 0.008).b) * uDim;
+    col = mix(col, shifted, fr * 0.8);
     add *= mix(1.0 - voidness, 1.0, smoothstep(2.2, 1.3, rP / Rp));
-    add += on * (line * vec3(1.9, 1.45, 2.8) * 2.2 + glowOut * VIOLET * 0.22 + scorch * vec3(0.5, 0.15, 0.9) * 0.12 + ember * vec3(1.6, 0.9, 2.4) * 1.5);
+    add += on * (burn * vec3(1.9, 1.45, 2.8) * 1.6 + lip2 * vec3(1.3, 1.0, 2.0) * 1.1 + line * vec3(1.9, 1.45, 2.8) * 0.8 + glowOut * VIOLET * 0.22 + scorch * vec3(0.5, 0.15, 0.9) * 0.12 + ember * vec3(1.6, 0.9, 2.4) * 0.6);
     // what is left is not flat black: the room's far side, blurred, dark, and drifting
     vec3 far = vec3(0.0);
     if (voidness > 0.001) {
-      vec2 q = p * 0.94 + vec2(0.03, 0.02) + 0.02 * vec2(sin(uT * 0.23), cos(uT * 0.19));
-      float bl = 0.04;
+      vec2 q = p * 0.9 + vec2(0.05, 0.03) + 0.04 * vec2(sin(uT * 0.23), cos(uT * 0.19));
+      float bl = 0.06;
       vec3 f4 = (pic(q + vec2(bl, 0.0)) + pic(q - vec2(bl, 0.0)) + pic(q + vec2(0.0, bl)) + pic(q - vec2(0.0, bl)) + pic(q)) * 0.2;
-      far = mix(vec3(luma(f4)), f4, 0.4) * vec3(0.75, 0.62, 1.1) * 0.075;
+      far = mix(vec3(luma(f4)), f4, 0.4) * vec3(0.75, 0.62, 1.1) * 0.16;
       far *= mix(0.2, 1.0, smoothstep(2.0, 18.0, dist));
     }
     col = mix(col, far, voidness);

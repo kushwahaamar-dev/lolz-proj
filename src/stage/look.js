@@ -55,7 +55,7 @@ export function createLook() {
   let impactAt = -1e9, impactX = 0, impactY = 0;
   let seenShot = -1e9, flashAt = -1e9, keyAllowed = true, flashX = 0, flashY = 0;
   const starts = /** @type {number[]} */ ([]);
-  let lastT = -1e9, blueP = 0, redP = 0, lastJoined = 0, dimP = 0.94;
+  let lastT = -1e9, blueP = 0, redP = 0, lastJoined = 0, dimP = 0.94, drainP = 0, drainAt = [0, 0, 0.16];
   /** @type {number[] | null} */ let lastBlue = null;
   /** @type {number[] | null} */ let lastRed = null;
   let landShock = { t: -1e9, x: 0, y: 0 };
@@ -65,7 +65,7 @@ export function createLook() {
   /** @param {number} t */ const note = (t) => { starts.push(t); if (starts.length > 6) starts.shift(); };
 
   return {
-    reset() { impactAt = -1e9; seenShot = -1e9; flashAt = -1e9; starts.length = 0; lastT = -1e9; blueP = redP = 0; lastJoined = 0; dimP = 0.94; lastBlue = lastRed = null; landShock = { t: -1e9, x: 0, y: 0 }; },
+    reset() { impactAt = -1e9; seenShot = -1e9; flashAt = -1e9; starts.length = 0; lastT = -1e9; blueP = redP = 0; lastJoined = 0; dimP = 0.94; drainP = 0; lastBlue = lastRed = null; landShock = { t: -1e9, x: 0, y: 0 }; },
 
     /**
      * @param {Scene} s @param {boolean} flashes
@@ -141,6 +141,11 @@ export function createLook() {
         if (t < a.land + OPEN_AFTER + 60) cut = a.cut;
       }
 
+      // the room is taken while Purple is there, and comes back over about half a second after it goes
+      if (purple) drainAt = [purple[0], purple[1], purple[2]];
+      const drainTo = purple ? purple[3] : 0;
+      drainP = dt === 0 ? drainTo : drainTo > drainP ? drainTo : drainP + (drainTo - drainP) * (1 - Math.exp(-dt / (flashes ? 260 : 600)));
+
       /** @type {number[] | null} */ let shock = null;
       if (impactAge >= 0 && impactAge < 700) shock = [impactX, impactY, impactAge / 1000, 1];
       else if (t - landShock.t >= 0 && t - landShock.t < 900) shock = [landShock.x, landShock.y, (t - landShock.t) / 1000, 0.8];
@@ -148,7 +153,7 @@ export function createLook() {
       const aim = s.aim && s.purple && !s.shot ? [s.aim.x, s.aim.y, s.aim.r, s.releasable ? (s.ready ? 1 : 0.8) : 0.3] : null;
       return {
         t: (t / 1000) % 4096, tAbs: t / 1000,
-        blue, red, purple, spiral, joined: j, dim: dimP, dark: flashes && s.joined < 1 ? 0.15 * smooth((s.joined - 0.88) / 0.12) : 0,
+        blue, red, purple, spiral, joined: j, dim: dimP, drain: drainP, drainAt, dark: flashes && s.joined < 1 ? 0.15 * smooth((s.joined - 0.88) / 0.12) : 0,
         key, impactAge: impactAge / 1000, impact: [impactX, impactY],
         flash, flashAt: [flashX, flashY], shock, aim, cut, land: land / 1000,
         holes: !!s.shot,

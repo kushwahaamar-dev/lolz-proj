@@ -128,7 +128,7 @@ export function createStage(canvas) {
     const key = `${Math.round(vw * lv.hole)}x${Math.round(vh * lv.hole)}`;
     if (key !== holeKey) {
       hole?.dispose();
-      hole = target(gl, Math.max(2, Math.round(vw * lv.hole)), Math.max(2, Math.round(vh * lv.hole)), gl.R16F, gl.RED, gl.HALF_FLOAT);
+      hole = target(gl, Math.max(2, Math.round(vw * lv.hole)), Math.max(2, Math.round(vh * lv.hole)), gl.RG16F, gl.RG, gl.HALF_FLOAT);
       gl.bindFramebuffer(gl.FRAMEBUFFER, hole.fbo); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       holeKey = key; holeUntil = -1;
     }
@@ -228,7 +228,7 @@ export function createStage(canvas) {
       sp.f("uJoin", f.joined);
       sp.v4("uShock", ...v4(f.shock));
       sp.v4("uAim", ...v4(f.aim));
-      sp.f("uDim", f.dim); sp.f("uHoleT", holeT); sp.f("uHoleOn", holeOn ? 1 : 0);
+      sp.f("uDim", f.dim); sp.f("uDrain", f.drain); sp.v3("uDrainAt", f.drainAt[0], f.drainAt[1], f.drainAt[2]); sp.f("uHoleT", holeT); sp.f("uHoleOn", holeOn ? 1 : 0);
       sp.f("uFlash", f.flash); sp.v2("uFlashAt", f.flashAt[0], f.flashAt[1]); sp.f("uCalm", flashes ? 0 : 1);
       sp.f("uImpactAge", f.impactAge); sp.v2("uImpact", f.impact[0], f.impact[1]);
       sp.i("uSteps", lv.steps); sp.i("uOct", lv.oct); sp.i("uTaps", lv.taps);

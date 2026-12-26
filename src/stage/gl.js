@@ -35,6 +35,7 @@ export function program(gl, fragment, name) {
     /** @param {string} n @param {number} v */ f(n, v) { gl.uniform1f(at(n), v); },
     /** @param {string} n @param {number} v */ i(n, v) { gl.uniform1i(at(n), v); },
     /** @param {string} n @param {number} a @param {number} b */ v2(n, a, b) { gl.uniform2f(at(n), a, b); },
+    /** @param {string} n @param {number} a @param {number} b @param {number} c */ v3(n, a, b, c) { gl.uniform3f(at(n), a, b, c); },
     /** @param {string} n @param {number} a @param {number} b @param {number} c @param {number} d */ v4(n, a, b, c, d) { gl.uniform4f(at(n), a, b, c, d); },
     /** @param {string} n @param {number[]} v */ v4a(n, v) { gl.uniform4fv(at(n), v); },
     /** @param {string} n @param {number} unit */ tex(n, unit) { gl.uniform1i(at(n), unit); },

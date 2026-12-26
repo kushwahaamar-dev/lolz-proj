@@ -33,7 +33,7 @@ export const TIMES = {
   maxStep: 100,    // longest slice of time one step may count
   gap: 250,        // a step this long after the last one is a hole in time
 };
-const PURPLE_R = 0.125;
+const PURPLE_R = 0.16;
 const SETTLE = 110; // Purple glides to the hand with this time constant
 
 /**
