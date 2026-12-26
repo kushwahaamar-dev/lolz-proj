@@ -62,7 +62,7 @@ export function createSession(root, say, on) {
   document.body.append(problemBox);
 
   let sound = true, flash = true;
-  let shown = "", pending = "", since = 0, lostAt = -Infinity, noticeUntil = 0;
+  let shown = "", pending = "", since = 0, lostAt = -Infinity, noticeUntil = 0, noticeFresh = false, lostWrong = false;
   /** @type {HTMLElement | null} */ let back = null;
 
   /** @param {string} text */
@@ -118,10 +118,12 @@ export function createSession(root, say, on) {
     /** @param {Scene} scene @param {number} now */
     update(scene, now) {
       trace.draw(scene, now);
-      if (scene.happened.includes("lost")) lostAt = now;
+      // the notice is timed on the hand clock, which skips the time the tab was hidden
+      if (noticeFresh) { noticeFresh = false; noticeUntil = now + 2500; }
+      if (scene.happened.includes("lost")) { lostAt = now; lostWrong = scene.happened.includes("wrong"); }
       for (const w of /** @type {const} */ (["blue", "red", "purple"])) if (scene.happened.includes(w)) word(w);
       if (now < noticeUntil) return;
-      const want = after.hidden ? hintFor(scene, now - lostAt) : "";
+      const want = after.hidden ? hintFor(scene, now - lostAt, lostWrong) : "";
       if (want !== pending) { pending = want; since = now; }
       if (pending !== shown && (pending === "" || now - since >= HINT_HOLD)) {
         shown = pending; hint.textContent = shown; hint.hidden = shown === "";
@@ -129,7 +131,7 @@ export function createSession(root, say, on) {
       }
     },
     /** A message that is not about the scene, such as coming back to the tab. @param {string} text */
-    notice(text) { shown = pending = text; noticeUntil = performance.now() + 2500; hint.textContent = text; hint.hidden = false; speak(text); },
+    notice(text) { shown = pending = text; noticeFresh = true; noticeUntil = Infinity; hint.textContent = text; hint.hidden = false; speak(text); },
     /** @param {boolean} on */
     showAfter(on) {
       after.hidden = !on;

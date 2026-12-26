@@ -162,7 +162,8 @@ export function createHands(view) {
       const size = dist2(h.points[0], h.points[9]) || 0.1;
       if (!kept.some((k) => dist2(palmOf(k.points), palmOf(h.points)) < 0.3 * size)) kept.push(h);
     }
-    return kept.slice(0, slots.length);
+    // the one-hand view picks among all of them by where its hand was, so two people cannot swap it
+    return view === "window" ? kept : kept.slice(0, slots.length);
   }
 
   /** @param {Slot} s @param {Detection["hands"][number]} d @param {number} t @returns {Hand} */

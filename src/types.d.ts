@@ -28,7 +28,7 @@ export interface Hand {
 export interface Force extends Disc { power: number; born: number }       // power 0..1
 export interface Shot { from: Disc; to: Disc; born: number; lasts: number; goes: "at-camera" | "aside" | "away" }
 export type Phase = "looking" | "calling" | "joining" | "holding" | "released" | "healing";
-export type Happening = "blue" | "red" | "touch" | "impact" | "purple" | "ready" | "release" | "landed" | "lost" | "healed";
+export type Happening = "blue" | "red" | "touch" | "impact" | "purple" | "ready" | "release" | "landed" | "lost" | "wrong" | "healed";
 
 /** Everything the picture, the sound and the page need. Made by the ritual, read by all others. */
 export interface Scene {

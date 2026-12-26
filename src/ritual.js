@@ -274,7 +274,7 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
         openFor = 0; uncrossedFor = 0;
         if (!eligible && !armed) heldFor = 0;
         otherFor += dt;
-        if (otherFor >= TIMES.wrongPose) { happened.push("lost"); collapse(); return; }
+        if (otherFor >= TIMES.wrongPose) { happened.push("lost", "wrong"); collapse(); return; }
       }
     }
     prev = pose;

@@ -66,3 +66,33 @@ test("at the touch there is no hint, because the picture is drawing", () => {
     assert.ok(silent > 3, `${view}: ${silent}`);
   }
 });
+
+test("with one force lit in the front view, it asks for the other hand and never for a touch", () => {
+  const scene = (/** @type {any} */ blue, /** @type {any} */ red) => /** @type {any} */ ({ view: "mirror", phase: "calling", hands: [], blue, red, joined: 0, reopen: false, ready: false, happened: [] });
+  const force = { x: 0, y: 0, r: 0.1, power: 1, born: 0 };
+  assert.equal(hintFor(scene(force, null), Infinity), "Now raise your right hand.");
+  assert.equal(hintFor(scene(null, force), Infinity), "Now raise your left hand.");
+  assert.equal(hintFor(scene(force, force), Infinity), "Bring your fingertips together.");
+});
+
+test("a wrong shape that drops Purple does not claim the hand was lost", () => {
+  const looking = /** @type {any} */ ({ view: "mirror", phase: "looking", hands: [], happened: [] });
+  assert.match(hintFor(looking, 100, true), /Keep two fingers up/);
+  assert.match(hintFor(looking, 100, false), /Hand lost/);
+});
+
+test("a hand that stays in view in the wrong shape after Purple formed drops it as 'wrong', not only as 'lost'", () => {
+  for (const view of /** @type {const} */ (["mirror", "window"])) {
+    const hands = scriptedHands(view, view === "mirror" ? "uncross-aside" : "uncross-away"), ritual = createRitual(view);
+    let purpleAt = -1;
+    const seen = new Set();
+    for (let t = 0; t <= 8000; t += 1000 / 30) {
+      let hs = hands(t);
+      if (purpleAt >= 0 && t > purpleAt + 900) hs = hs.map((h) => ({ ...h, pose: /** @type {const} */ ("other"), straight: { thumb: false, index: false, middle: false, ring: false, little: false } }));
+      const sc = ritual.step(hs, t);
+      if (sc.happened.includes("purple") && purpleAt < 0) purpleAt = t;
+      for (const h of sc.happened) seen.add(h);
+    }
+    assert.ok(seen.has("wrong") && seen.has("lost"), `${view}: ${[...seen].join()}`);
+  }
+});

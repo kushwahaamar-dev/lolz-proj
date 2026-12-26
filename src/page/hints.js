@@ -23,19 +23,21 @@ export function fixFor(hand, view) {
 /**
  * The hint for this moment, or an empty string when there is nothing to say.
  * @param {Scene} scene @param {number} sinceLost ms since a hand was lost, Infinity if none lately
+ * @param {boolean} [wrongPose] the last loss was a hand that stayed in view with the wrong shape
  * @returns {string}
  */
-export function hintFor(scene, sinceLost) {
+export function hintFor(scene, sinceLost, wrongPose = false) {
   const { view, phase, hands } = scene;
   const mirror = view === "mirror";
   if (phase === "released" || phase === "healing") return "";
-  if (sinceLost < 2200 && phase === "looking") return "Hand lost. Raise it again and start over.";
+  if (sinceLost < 2200 && phase === "looking") return wrongPose ? "Purple dropped. Keep two fingers up, or open your hand to let go." : "Hand lost. Raise it again and start over.";
   if (phase === "holding") {
     if (scene.ready) return "Now uncross your fingers.";
     if (!scene.releasable) return "Hold still. Purple is forming.";
     return mirror ? "Point it where you want. Open your hand to let go." : "Point at the room. Open your hand to let go.";
   }
   if (phase === "joining" || phase === "calling") {
+    if (mirror && (!scene.blue || !scene.red)) return scene.blue ? "Now raise your right hand." : "Now raise your left hand.";
     if (scene.reopen) return mirror ? "Move your hands apart, then touch again." : "Open the V wide, then close it.";
     if (scene.joined >= 1) return ""; // the touch itself: the picture is drawing, nothing to tell
     if (scene.joined < 0.5) return mirror ? "Bring your fingertips together." : "Slowly close the V.";

@@ -101,9 +101,6 @@ function hasWebGL2() {
   try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; }
 }
 
-/** @param {unknown} v */
-const wait = (v) => Promise.resolve(v);
-
 /** @param {View} which */
 async function start(which) {
   if (inFlight) return;
@@ -115,16 +112,17 @@ async function start(which) {
   // sound has to start inside the click; the parts are ready by now when the pointer was over the button first
   /** @type {Sound | null} */
   let earlySound = null;
-  if (warm) { earlySound = warm.createSound(); earlySound.set(soundBox.checked); void wait(earlySound.start()); }
+  if (warm) { earlySound = warm.createSound(); earlySound.set(soundBox.checked); void earlySound.start(); }
   /** @param {import("./page/errors.js").Problem | null} p */
   const fail = (p) => {
-    settled = true; release?.();
+    settled = true; stopMine();
     if (stale()) return;
     setLoading(false);
     if (p) session.problem(p);
   };
   // Cancel stops the camera and the sound at once, even while the browser's own prompt is still open
-  release = () => { stream?.getTracks().forEach((t) => t.stop()); earlySound?.stop(); release = null; };
+  const stopMine = () => { stream?.getTracks().forEach((t) => t.stop()); earlySound?.stop(); if (release === stopMine) release = null; };
+  release = stopMine;
   try {
     setLoading(true, "Waiting for the camera. Your browser will ask first.", 0);
     if (!hasWebGL2()) return fail(noWebGL);
@@ -146,9 +144,10 @@ async function start(which) {
     if (stale()) return fail(null);
     /** @type {Tracker} */
     const tracker = wantsDemo() ? demoTracker(which) : parts.createTracker(which);
+    const slow = setTimeout(() => { if (!settled && !stale()) $("what").textContent += ". This is slow. You can cancel and try again."; }, 10000);
     try {
       await tracker.load((f, stage) => !settled && !stale() && setLoading(true, stage === "warm-up" ? "Getting the hand model ready" : `Loading hand tracking, ${Math.round(f * 100)} percent`, f));
-    } catch (err) { console.error(err); tracker.close(); return fail(downloadFailed); }
+    } catch (err) { console.error(err); tracker.close(); return fail(downloadFailed); } finally { clearTimeout(slow); }
     if (stale()) { tracker.close(); return fail(null); }
 
     settled = true;
@@ -162,7 +161,7 @@ async function start(which) {
     sound.set(soundBox.checked);
     const take = parts.createTake(session.canvas, sound.stream);
     stage.resize();
-    const onGesture = () => { void wait(sound.start()); };
+    const onGesture = () => { void sound.start(); };
     if (!earlySound) onGesture();
     live.addEventListener("pointerdown", onGesture, { once: true });
     run = { stream, video, tracker, stage, sound, take, raf: 0, running: true, stopGestureListener: () => live.removeEventListener("pointerdown", onGesture) };
