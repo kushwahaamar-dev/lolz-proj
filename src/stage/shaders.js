@@ -412,7 +412,9 @@ void main() {
     float tear = clamp(0.014 * fwidth(tHeal) / pxl, 0.02, 0.22);
     float f = tHeal + nz * 2.0 * tear - uHoleT;
     float fw = max(fwidth(f), 1e-5);
-    float dist = f / fw;
+    // On the outermost pixels the time of coming back jumps from none to seconds, and that steep slope would leave a thin ring
+    // around a hole that has closed. No healing front is steeper than 0.15 s a pixel.
+    float dist = f / (f < 0.0 ? min(fw, 0.15) : fw);
     voidness = smoothstep(-0.7, 0.7, dist) * step(0.0001, tHeal);
     float line = exp(-pow(dist / 2.2, 2.0));
     float span = clamp(0.03 * fwidth(tHeal) / pxl, 0.012, 0.22);

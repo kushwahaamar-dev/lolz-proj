@@ -33,6 +33,7 @@ export function hintFor(scene, sinceLost, wrongPose = false) {
   if (sinceLost < 2200 && phase === "looking") return wrongPose ? "Purple dropped. Keep two fingers up, or open your hand to let go." : "Hand lost. Raise it again and start over.";
   if (phase === "holding") {
     if (scene.ready) return "Now uncross your fingers.";
+    if (scene.asOne) return "Now take your left hand away.";
     if (!scene.releasable) return "Hold still. Purple is forming.";
     return mirror ? "Point it where you want. Open your hand to let go." : "Point at the room. Open your hand to let go.";
   }

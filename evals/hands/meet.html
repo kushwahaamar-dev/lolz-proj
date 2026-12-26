@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>meet</title>
+<script type="module">
+// Two real hands, cut out of pictures (meet-cut.py), come together over a photo of a room, touch and part, and the real
+// hand model looks at every frame. run() gives back what the model said; meet.mjs plays that through hands.js and ritual.js.
+import { startEngine } from "../../src/tracker-core.js";
+const VENDOR = "../../vendor/mediapipe/";
+const W = 1280, H = 720;
+const blob = async (url) => (await fetch(url)).blob();
+const picture = async (url) => { const im = new Image(); im.src = url; await im.decode(); return im; };
+const ease = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
+
+window.run = async ({ cuts, room, names, scenes }) => {
+  const canvas = new OffscreenCanvas(W, H), g = canvas.getContext("2d");
+  const engine = await startEngine({
+    loader: await blob(VENDOR + "vision_wasm_module_internal.js"), wasm: await blob(VENDOR + "vision_wasm_module_internal.wasm"),
+    model: await blob(VENDOR + "hand_landmarker.task"),
+  }, { module: false, canvas: new OffscreenCanvas(16, 16) }, "GPU");
+  let clock = 0;
+
+  // where the fingertips and the wrist are in each cut-out, asked from the model itself
+  const hands = {};
+  for (const name of [...names, "palm"]) {
+    const im = await picture(`${cuts}/${name}.png`), k = 520 / im.height;
+    let p = null;
+    for (let i = 0; i < 12; i++) {
+      g.fillStyle = "#8a8f94"; g.fillRect(0, 0, W, H);
+      g.drawImage(im, 400, 100, im.width * k, im.height * k);
+      const seen = engine.detect(canvas, clock += 33, false).hands[0];
+      if (seen) p = seen.points.map((q) => ({ x: (q.x * H - 400) / k, y: (q.y * H - 100) / k }));
+    }
+    const tip = { x: (p[8].x + p[12].x) / 2, y: (p[8].y + p[12].y) / 2 }, base = { x: (p[5].x + p[9].x) / 2, y: (p[5].y + p[9].y) / 2 };
+    hands[name] = { im, tip, size: Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y), dir: Math.atan2(tip.y - base.y, tip.x - base.x) };
+  }
+
+  /** Draws a cut-out with its fingertips at x, y, leaning `lean` degrees from upright. */
+  const put = (name, x, y, size, lean, flip) => {
+    const h = hands[name], k = size / h.size;
+    g.setTransform(1, 0, 0, 1, x, y);
+    g.rotate((lean - 90) * Math.PI / 180 - (flip ? Math.PI - h.dir : h.dir));
+    g.scale(flip ? -k : k, k);
+    g.drawImage(h.im, -h.tip.x, -h.tip.y);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  };
+
+  const back = await picture(room), cover = Math.max(W / back.width, H / back.height), out = [];
+  const short = (p) => [p.x, p.y, p.z].map((v) => +v.toFixed(5));
+  for (const s of scenes) {
+    const size = s.size * H, start = clock + 2000, frames = [];
+    for (let t = 0; t < 6200; t += 1000 / 30) {
+      const come = ease((t - 900) / 1200), go = ease((t - 4300) / 700), gap = (3 * (1 - come) + s.touch * come) * size;
+      const x = W / 2 + Math.sin(t / 311) * 3, y = H * 0.4 + Math.cos(t / 270) * 3, shake = Math.sin(t / 97) * 1.5;
+      g.drawImage(back, (W - back.width * cover) / 2, (H - back.height * cover) / 2, back.width * cover, back.height * cover);
+      // the camera's own picture, so the person's right hand is on the left
+      if (t > 5000) put("palm", x - gap / 2, y, size, s.lean * 0.4, false);
+      else put(s.hand, x - gap / 2 - shake, y, size, s.lean, false);
+      if (go < 1) put(s.hand, x + gap / 2 + go * W * 0.5 + shake, y + go * H * 0.6, size, -s.lean, true);
+      frames.push(engine.detect(canvas, clock = start + t, true).hands.map((h) => ({ label: h.label, score: h.score, points: h.points.map(short), world: h.world.map(short) })));
+    }
+    out.push({ scene: s, frames });
+  }
+  engine.close();
+  return out;
+};
+document.title = "ready";
+</script>

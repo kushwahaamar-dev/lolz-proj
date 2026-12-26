@@ -45,10 +45,12 @@ test("mirror flips x in the picture and in metres, and leaves y and z alone", ()
   assert.equal(flipped.world[5].z, plain.world[5].z);
 });
 
-test("the model's names are swapped, because it names hands as if the picture were already a mirror", () => {
-  assert.equal(toDetection(result, 0, { w: 640, h: 480 }, true).hands[0].label, "right");
+test("the model's names are the person's own left and right, in both views", () => {
   const right = /** @type {any} */ ({ ...result, handedness: [[{ categoryName: "Right", score: 0.8 }]] });
-  assert.equal(toDetection(right, 0, { w: 640, h: 480 }, true).hands[0].label, "left");
+  for (const mirror of [true, false]) {
+    assert.equal(toDetection(result, 0, { w: 640, h: 480 }, mirror).hands[0].label, "left");
+    assert.equal(toDetection(right, 0, { w: 640, h: 480 }, mirror).hands[0].label, "right");
+  }
 });
 
 test("no hands is an empty list, not an error", () => {

@@ -193,7 +193,7 @@ function loop(r, which) {
   const extent = () => { const c = session.canvas; const k = Math.min(c.clientWidth, c.clientHeight) || 1; return { w: c.clientWidth / k, h: c.clientHeight / k }; };
   let hands = createHands(which), ritual = createRitual(which, extent);
   let current = /** @type {Hand[]} */ ([]);
-  let busy = false, errors = 0, last = 0, skipped = 0;
+  let busy = false, errors = 0, last = 0, skipped = 0, held = false;
   let recording = false, released = false, landedAt = 0;
   let pictureAt = performance.now(), pictureTime = -1;
   // a recording cannot change its picture size half way (a phone turned on its side), so that take is dropped
@@ -234,10 +234,11 @@ function loop(r, which) {
         if (det === undefined) return;
         const c = session.canvas;
         // the demo's hands are already in view units
-        current = hands.update(det && !wantsDemo() ? fitToView(det, { w: r.video.videoWidth, h: r.video.videoHeight }, { w: c.clientWidth, h: c.clientHeight }) : det, now);
+        current = hands.update(det && !wantsDemo() ? fitToView(det, { w: r.video.videoWidth, h: r.video.videoHeight }, { w: c.clientWidth, h: c.clientHeight }) : det, now, held);
       }).catch(() => { if (++errors >= 5 && r.running) { stopRun(); session.stop(); showFront(); session.problem(trackerFailed); } }).finally(() => { busy = false; });
     }
     const scene = ritual.step(current, now);
+    held = scene.phase === "holding";
     r.stage.draw(scene, r.video);
     r.sound.follow(scene);
     session.update(scene, now);

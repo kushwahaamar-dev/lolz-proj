@@ -37,6 +37,7 @@ export interface Scene {
   joined: number;             // 0..1, can go back down
   aim: Disc | null;           // where Purple would go
   ready: boolean;             // fingers crossed, waiting to be uncrossed
+  asOne: boolean;             // the two hands are together and the camera cannot tell them apart; Purple waits until they part
   reopen: boolean;            // both forces are called but the hands must first be seen apart (open V, or hands moved away from each other)
   releasable: boolean;        // Purple has been held clear for 400 ms: opening the hand, or crossing and uncrossing, now lets it go
   shot: Shot | null;          // from the release until the room has healed

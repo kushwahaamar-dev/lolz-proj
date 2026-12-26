@@ -30,6 +30,7 @@ export const TIMES = {
   wrongPose: 350,  // a pose that is none of the above this long drops Purple
   lost: 500,       // no hand this long drops Purple
   heal: 3000,      // from landing to the room being whole
+  asOne: 3000,     // two hands that met may be seen as one for this long
   maxStep: 100,    // longest slice of time one step may count
   gap: 250,        // a step this long after the last one is a hole in time
 };
@@ -43,6 +44,8 @@ const SETTLE = 110; // Purple glides to the hand with this time constant
  * @type {Record<View, { far: number; near: number }>}
  */
 export const REACH = { mirror: { far: 3, near: 0.5 }, window: { far: 0.6, near: 0.3 } };
+/** Gaps between the two hands, in hand sizes: from `meeting` on the camera may see them as one, within `touching` it may misread their fingers. */
+const CLOSE = { meeting: 1.2, touching: 0.8 };
 
 const CALLS = new Set(["two", "vee"]);
 /** @param {{x:number;y:number}} a @param {{x:number;y:number}} b */ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -83,6 +86,9 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
   let aim = /** @type {Point3} */ ({ x: 0, y: -1, z: 0 });
   /** @type {import("./types").Pose | null} */ let prev = null;
   let landed = false;
+  /** Where the two hands met, and when they were last seen as two. @type {{ x: number; y: number; size: number; t: number } | null} */ let meeting = null;
+  let nearest = Infinity;
+  let asOne = false;
 
   const resetHold = () => { heldFor = 0; eligible = false; armed = false; crossedFor = 0; uncrossedFor = 0; openFor = 0; otherFor = 0; twoFor = 0; frozen = null; samples = []; prev = null; };
 
@@ -93,11 +99,35 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
   const anchor = (h, which) => (view === "window" ? (which === "blue" ? h.index : h.middle) : h.tip);
 
   /**
+   * True while two hands that came together are seen as one hand, or with fingers that cannot be right. The hand model does
+   * that where hands touch, so it counts as touching. Hands that were moving apart do not count. Once the right hand has
+   * been seen clearly with Purple on it, its fingers are believed again.
+   * @param {Hand | null} left @param {Hand | null} right @param {number} dt @param {number} t
+   */
+  function seenAsOne(left, right, dt, t) {
+    if (view === "window") return false;
+    if (left && right) {
+      if (left.unseen > 0 || right.unseen > 0) return asOne; // a frame the camera missed changes nothing
+      const size = (left.size + right.size) / 2 || 1, gap = dist(left.tip, right.tip) / size;
+      nearest = Math.min(nearest + dt * 0.0006, gap);
+      meeting = gap < CLOSE.meeting && gap < nearest + 0.15 ? { x: (left.tip.x + right.tip.x) / 2, y: (left.tip.y + right.tip.y) / 2, size, t } : null;
+      const clear = purple ? !asOne || right.pose === "two" : CALLS.has(left.pose) && CALLS.has(right.pose);
+      return meeting !== null && gap < CLOSE.touching && !clear;
+    }
+    const one = left ?? right;
+    const clear = purple && right?.unseen === 0 && right.pose === "two";
+    if (meeting && (clear || t - meeting.t > TIMES.asOne || (one && dist(one.tip, meeting) > meeting.size))) meeting = null;
+    if (!meeting) nearest = Infinity;
+    return meeting !== null;
+  }
+
+  /**
    * @param {Call | null} call @param {Hand | null} hand @param {"blue" | "red"} which @param {number} dt @param {number} t
    * @param {boolean} allowed @param {Happening[]} happened
    * @returns {Call | null}
    */
   function tend(call, hand, which, dt, t, allowed, happened) {
+    if (call && allowed && asOne) { call.on = true; call.power = Math.min(1, call.power + dt / TIMES.rise); return call; }
     const on = allowed && !!hand && CALLS.has(hand.pose);
     if (on && hand) {
       const p = anchor(hand, which);
@@ -150,7 +180,9 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
       }
 
       const left = handOf(hands, "left"), right = handOf(hands, "right");
-      const carrier = right;
+      asOne = seenAsOne(left, right, dt, t);
+      // Purple belongs to the right hand. While the two are seen as one, the hand that is seen stands in for it
+      const carrier = right ?? (asOne ? left : null);
       const flying = shot !== null && t < shot.born + shot.lasts;
 
       if (shot && !flying && !landed) { landed = true; happened.push("landed"); }
@@ -163,7 +195,8 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
 
         // how close the two are, in hand sizes
         let target = 0;
-        if (blue && red && blue.on && red.on && left && right) {
+        if (asOne && blue && red && blue.power === 1 && red.power === 1) target = 1;
+        else if (blue && red && blue.on && red.on && left && right) {
           let d, far = reach.far;
           if (view === "mirror") d = dist(left.tip, right.tip) / ((left.size + right.size) / 2 || 1);
           else {
@@ -182,7 +215,7 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
         if (impactAt < 0 && joined >= 1 && before < 1) { impactAt = t; happened.push("touch", "impact"); }
         if (impactAt >= 0) {
           joined = 1;
-          if (t - impactAt >= TIMES.impact && carrier && CALLS.has(carrier.pose) && blue && red) {
+          if (t - impactAt >= TIMES.impact && carrier && (asOne || CALLS.has(carrier.pose)) && blue && red) {
             const mid = view === "mirror" ? { x: (blue.x + red.x) / 2, y: (blue.y + red.y) / 2 } : { x: carrier.tip.x, y: carrier.tip.y };
             purple = { x: mid.x, y: mid.y, r: 0, power: 0, born: t };
             purpleTarget = { x: carrier.tip.x, y: carrier.tip.y };
@@ -192,6 +225,10 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
             prev = "two";
           }
         }
+      } else if (asOne) {
+        // the hands are still together and their fingers cannot be told apart: Purple waits, and nothing counts yet
+        resetHold();
+        if (carrier) { lastSeen = t - carrier.unseen; purpleTarget = { x: carrier.tip.x, y: carrier.tip.y }; }
       } else {
         holding(carrier, dt, t, happened);
       }
@@ -216,7 +253,7 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
       return {
         t, view, phase, hands,
         blue: forceOf(blue), red: forceOf(red), purple: purple ? { ...purple } : null,
-        joined, reopen, aim: preview ? { ...preview.to } : null, ready, releasable,
+        joined, reopen, asOne, aim: preview ? { ...preview.to } : null, ready, releasable,
         shot: shot ? { from: shot.from, to: shot.to, born: shot.born, lasts: shot.lasts, goes: shot.goes } : null,
         happened,
       };

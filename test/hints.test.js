@@ -96,3 +96,9 @@ test("a hand that stays in view in the wrong shape after Purple formed drops it 
     assert.ok(seen.has("wrong") && seen.has("lost"), `${view}: ${[...seen].join()}`);
   }
 });
+
+test("when the camera cannot tell the hands apart with Purple there, it asks for the left one to go", () => {
+  const scene = /** @type {any} */ ({ view: "mirror", phase: "holding", hands: [], ready: false, releasable: false, asOne: true, happened: [] });
+  assert.equal(hintFor(scene, Infinity), "Now take your left hand away.");
+  assert.equal(hintFor({ ...scene, asOne: false }, Infinity), "Hold still. Purple is forming.");
+});

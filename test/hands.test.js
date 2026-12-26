@@ -180,3 +180,59 @@ test("window: with two hands in view, the one that was being followed stays the 
   for (let t = 633; t <= 900; t += 33) x = hands.update(both(t, 0.6), t)[0].palm.x;
   assert.ok(x < 0.7, `followed the far hand: palm at ${x}`);
 });
+
+/** Two raised hands, left and right as the mirror shows them. @param {{ left?: number; right?: number; label?: (s: Side) => Side }} o when each comes up, and what the model calls it */
+const raised = (o) => perform("mirror", [
+  { side: "left", keys: [{ t: o.left ?? 0, pose: "two", tip: [0.5, 0.5], size: 0.2 }, { t: 4000 }] },
+  { side: "right", keys: [{ t: o.right ?? 0, pose: "two", tip: [1.3, 0.5], size: 0.2 }, { t: 4000 }] },
+], { label: o.label ?? ((s) => s) });
+
+test("a hand the model called by the wrong name gets its own name when the other one comes up", () => {
+  const source = raised({ left: 1000, label: (s) => (s === "left" ? "right" : "left") });
+  const hands = createHands("mirror");
+  for (let t = 0; t <= 2000; t += 33) {
+    const out = hands.update(source(t), t);
+    if (t <= 1050) continue;
+    assert.deepEqual(out.map((h) => h.side), ["left", "right"], `at ${t}`);
+    assert.ok(out[0].palm.x < out[1].palm.x, `at ${t}`);
+  }
+});
+
+test("while a hand carries Purple no other hand takes its name", () => {
+  const source = raised({ left: 1000, right: 0 });
+  const across = (/** @type {number} */ t) => {
+    // the other hand comes up on the far side of the one with Purple
+    const d = source(t);
+    return d && { ...d, hands: d.hands.map((h) => (h.label === "left" ? { ...h, points: h.points.map((p) => ({ ...p, x: p.x + 1.1 })) } : h)) };
+  };
+  const hands = createHands("mirror");
+  for (let t = 0; t <= 2000; t += 33) {
+    const right = hands.update(across(t), t, true).find((h) => h.side === "right");
+    assert.ok(right && Math.abs(right.palm.x - 1.3) < 0.15, `at ${t}`);
+  }
+});
+
+test("a lone hand is renamed when the model keeps disagreeing, not for a picture or two", () => {
+  const source = still("mirror", "right", "two");
+  const named = (/** @type {(k: number) => boolean} */ wrong) => {
+    const hands = createHands("mirror");
+    let side = "";
+    for (let k = 0; k < 60; k++) {
+      const d = /** @type {NonNullable<ReturnType<typeof source>>} */ (source(k * 33));
+      side = hands.update({ ...d, hands: d.hands.map((h) => ({ ...h, label: wrong(k) ? "left" : "right" })) }, k * 33)[0].side;
+    }
+    return side;
+  };
+  assert.equal(named((k) => k < 3), "right", "called left at first, right ever since");
+  assert.equal(named((k) => k % 4 === 3), "right", "one picture in four is wrong");
+});
+
+test("a tiny second hand beside the first is a ghost", () => {
+  const source = still("mirror", "right", "two");
+  const d = /** @type {NonNullable<ReturnType<typeof source>>} */ (source(0));
+  const real = d.hands[0], palm = real.points[9];
+  const ghost = { ...real, label: /** @type {Side} */ ("left"), points: real.points.map((p) => ({ ...p, x: palm.x - 0.15 + (p.x - palm.x) * 0.2, y: palm.y + (p.y - palm.y) * 0.2 })) };
+  const out = createHands("mirror").update({ t: 0, hands: [ghost, real] }, 0);
+  assert.equal(out.length, 1);
+  assert.ok(Math.abs(out[0].size - 0.2) < 0.03);
+});

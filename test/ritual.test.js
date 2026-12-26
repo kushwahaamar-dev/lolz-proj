@@ -358,3 +358,32 @@ test("a second try with the fingers already together asks for the V to open inst
 test("window: the join closes above the widest gap a real closed two-finger hand measured (0.29 hand sizes)", () => {
   assert.ok(REACH.window.near > 0.29 && REACH.window.near < 0.42);
 });
+
+/** Hands that come together, touch from 3900 on and part again at 6000. */
+const meet = perform("mirror", [
+  { side: "left", keys: [{ t: 0, pose: "two", tip: [0.5, 0.55], roll: 10, size: 0.2 }, { t: 3000 }, { t: 3900, tip: [0.86, 0.47], roll: 28 }, { t: 6000 }, { t: 6600, tip: [0.4, 0.9], roll: 0 }, { t: 9000 }] },
+  { side: "right", keys: [{ t: 0, pose: "two", tip: [1.3, 0.55], roll: -10, size: 0.2 }, { t: 3000 }, { t: 3900, tip: [0.92, 0.47], roll: -28 }, { t: 7600 }, { t: 7750, pose: "open" }, { t: 9000 }] },
+]);
+
+test("hands that the camera sees as one hand from just before they touch still make Purple, and it waits until they part", () => {
+  for (const hidden of /** @type {const} */ (["left", "right"])) {
+    const { events, scenes } = play("mirror", without(meet, hidden, 3650, 6100), { to: 9000 });
+    const born = when(events, "purple");
+    assert.ok(born && born < 4500, `${hidden} hidden: Purple at ${born}`);
+    assert.equal(when(events, "lost"), undefined, `${hidden} hidden`);
+    if (hidden === "right") assert.ok(scenes.filter((s) => s.t > born + 100 && s.t < 6000).every((s) => s.asOne && !s.releasable));
+    const gone = when(events, "release");
+    assert.ok(gone && gone > 7600 && gone < 8100, `${hidden} hidden: let go at ${gone}`);
+  }
+});
+
+test("a hand that turns back before touching and is lost on the way does not make Purple", () => {
+  const back = perform("mirror", [
+    { side: "left", keys: [{ t: 0, pose: "two", tip: [0.5, 0.55], size: 0.2 }, { t: 1500 }, { t: 2300, tip: [0.84, 0.5] }, { t: 3000, tip: [0.5, 0.55] }, { t: 6000 }] },
+    { side: "right", keys: [{ t: 0, pose: "two", tip: [1.3, 0.55], size: 0.2 }, { t: 1500 }, { t: 2300, tip: [1.0, 0.5] }, { t: 6000 }] },
+  ]);
+  for (let at = 2560; at < 2800; at += 20) {
+    const { events } = play("mirror", without(back, "left", at, at + 3000), { to: 6000 });
+    assert.equal(when(events, "touch"), undefined, `lost at ${at}`);
+  }
+});

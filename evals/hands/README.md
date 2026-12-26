@@ -55,6 +55,26 @@ Settings that follow: `LIMITS.grace` 300 ms (the shortest value that covers 23 o
 - 1000 runs of each script that must not fire (wrong-pose, lost-long, crossing, early-cross), both views: 0 releases. 1000 runs of each script that should fire: 0 before its release moment.
 - With the dropouts of the signing videos, where hands cross and fly about (28 a minute), 2 early releases in 2000 runs of two scripts at the old `enter`; none at the shipped one.
 
+## Left and right
+
+MediaPipe used to name hands as if the picture were a mirror, and its documentation still says so. Version 1.5.0 names them correctly on the camera's own picture. In 7,756 pictures from the videos with one hand of each name in view, the hand called right is on the left of the picture 94% of the time, where a person's right hand is. On palm-side pictures the name agrees with the side the thumb is on in 98% (HaGRID palm, stop, peace, two_up: 2,051 of 2,093; ASL-HG B, U, V, W, 4, 5: 4,465 of 4,520). The page had the names swapped until this was measured, so a person who raised the right hand first was asked for the right hand, and Purple settled on the left one.
+
+A name is still only a hint. When the second hand comes up, the hand further left is the left one. A lone hand changes its name only after the model has disagreed for about 0.4 s. While a hand carries Purple, nothing is renamed.
+
+## Two hands meeting (`meet-cut.py`, `meet.py`, `meet.mjs`)
+
+Five HaGRID hands, each with its own mirror image as the other hand, over a photo of a room: raised apart, tips brought together, left hand taken away, right hand opened. 120 films: four leans from nearly upright to lying flat, hand sizes 0.12, 0.2 and 0.28 of the picture height, tips just touching or overlapping. Counted as good when Purple forms and goes when the hand opens.
+
+| | Purple forms | and goes when the hand opens | goes too early |
+|---|---|---|---|
+| before, with the names swapped | 95 | 35 | 0 |
+| before, with the names put right | 95 | 62 | 0 |
+| now: sides by position, ghosts dropped, hands seen as one count as touching | 103 | 102 | 0 |
+
+Most of the 17 without Purple are hands cut off at the wrist that the model never finds as a second hand. Where hands touch, it often sees one hand or a wrong finger, so two hands that were closing in and are then seen as one, near where they were, count as touching. A second hand on top of the first, or tiny and beside it, is dropped as a ghost: that catches 152 of 172 ghosts and 13 of 10,446 real pairs, all 13 overlapping in a way real hands cannot.
+
+These are photos of hands moved about by a script. No person has been filmed doing this.
+
 ## Aim
 
 `aim.z` on 33 pictures of fingers pointing in the picture plane (up or sideways) and 1 of a finger at the camera:
@@ -73,4 +93,4 @@ Ten signers, 5 per half, and Hugging Face sets skew towards studio backgrounds. 
 
 ## Scripts
 
-`collect.py` / `collect.html` (pictures), `collect_video.py` / `collect-video.html` (video), `score.mjs` (tables above), `tune.mjs` (fits `CROSS`, `STRAIGHT`, `VEE` on the tuning half), `video.mjs` (dropouts, labels, jitter), `aim.mjs` (aim table).
+`meet-cut.py`, `meet.py` / `meet.html`, `meet.mjs` (two hands meeting), `collect.py` / `collect.html` (pictures), `collect_video.py` / `collect-video.html` (video), `score.mjs` (tables above), `tune.mjs` (fits `CROSS`, `STRAIGHT`, `VEE` on the tuning half), `video.mjs` (dropouts, labels, jitter), `aim.mjs` (aim table).

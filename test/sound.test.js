@@ -16,7 +16,7 @@ function hold(o, seconds, from = 0) {
     out.push({
       t, view: "mirror", phase: "calling", hands: [],
       blue: { x: 0.6, y: 0.6, r: 0.1, power: 1, born: 0 }, red: { x: 1.2, y: 0.6, r: 0.1, power: 1, born: 0 },
-      purple: null, joined: 0, aim: null, ready: false, releasable: false, reopen: false, shot: null, happened: [], ...o,
+      purple: null, joined: 0, aim: null, ready: false, releasable: false, reopen: false, asOne: false, shot: null, happened: [], ...o,
     });
   }
   return out;

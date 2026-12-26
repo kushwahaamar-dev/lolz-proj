@@ -12,6 +12,8 @@
 /** Milliseconds: how long a hand is kept, frozen, after the camera stops seeing it, how long a new pose must last to be reported, and the time constant of the smoothing on the crossed and V measures. An object so the evals can sweep them. */
 export const LIMITS = { grace: 300, debounce: 50, settle: 120 };
 const FORGET = 700;       // how long a side remembers where its hand was
+const TOGETHER = 200;     // both hands seen this long, apart from each other, before their names go with them when they cross
+const DOUBT = 300;        // time constant of the average that says whether the model agrees with the name of a lone hand
 const MIN_SCORE = 0.4;
 
 /** One Euro filter settings, read from the table that test/tune.js prints for the jitter measured in evals/hands. Speed is in hand sizes per second. */
@@ -94,13 +96,14 @@ const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
  * @property {number} candidateSince
  * @property {Hand | null} hand
  * @property {import("./types").Point3} aim
+ * @property {number} agree how much the model has agreed with this side's name lately, 1 always to -1 never
  */
 /** @param {Side} side @returns {Slot} */
 const makeSlot = (side) => ({
   side, live: false, seen: -1e9, last: { x: 0, y: 0 },
   points: Array.from({ length: 21 }, makeBank), world: Array.from({ length: 21 }, makeBank),
   straight: { thumb: false, index: false, middle: false, ring: false, little: false },
-  vee: false, crossed: false, measure: { cross: 0, gap: 0, t: -1 }, pose: "other", candidate: "other", candidateSince: 0, hand: null, aim: { x: 0, y: -1, z: 0 },
+  vee: false, crossed: false, measure: { cross: 0, gap: 0, t: -1 }, pose: "other", candidate: "other", candidateSince: 0, hand: null, aim: { x: 0, y: -1, z: 0 }, agree: 1,
 });
 
 /** @param {Slot} s */
@@ -108,15 +111,24 @@ const forget = (s) => {
   s.live = false;
   for (const b of [...s.points, ...s.world]) { b.x.reset(); b.y.reset(); b.z.reset(); }
   s.straight = { thumb: false, index: false, middle: false, ring: false, little: false };
-  s.vee = false; s.crossed = false; s.measure.t = -1; s.pose = "other"; s.candidate = "other";
+  s.vee = false; s.crossed = false; s.measure.t = -1; s.pose = "other"; s.candidate = "other"; s.agree = 1;
 };
 
 /**
+ * `held` says that a hand is carrying Purple: until it is gone no hand changes its name.
  * @param {View} view
- * @returns {{ update(detection: Detection | null, t: number): Hand[] }}
+ * @returns {{ update(detection: Detection | null, t: number, held?: boolean): Hand[] }}
  */
 export function createHands(view) {
   const slots = view === "mirror" ? [makeSlot("left"), makeSlot("right")] : [makeSlot("right")];
+  let together = 0, lastT = 0;
+
+  /** The two sides change names, and all that is remembered about each hand goes with it. */
+  function trade() {
+    slots.reverse();
+    slots[0].side = "left"; slots[1].side = "right";
+    for (const s of slots) s.agree = 1;
+  }
 
   /** @param {Detection["hands"][number]} d @param {Slot} s @param {number} t */
   function cost(d, s, t) {
@@ -127,8 +139,8 @@ export function createHands(view) {
     return dist2(palmOf(d.points), s.last) / size;
   }
 
-  /** @param {Detection["hands"]} dets @param {number} t @returns {(Detection["hands"][number] | null)[]} one per slot */
-  function assign(dets, t) {
+  /** @param {Detection["hands"]} dets @param {number} t @param {number} dt @param {boolean} held @returns {(Detection["hands"][number] | null)[]} one per slot */
+  function assign(dets, t, dt, held) {
     if (view === "window") {
       const mem = slots[0].live || t - slots[0].seen < FORGET;
       let best = null, bestScore = -1;
@@ -142,25 +154,48 @@ export function createHands(view) {
     if (dets.length === 0) return [null, null];
     if (dets.length === 1) {
       const d = dets[0];
-      const toLeft = cost(d, slots[0], t), toRight = cost(d, slots[1], t);
-      return toLeft < toRight ? [d, null] : [null, d];
+      let i = cost(d, slots[0], t) < cost(d, slots[1], t) ? 0 : 1;
+      // A hand alone has nothing but the model's word for which one it is. One picture is wrong now and then, half a second is not.
+      if (!held && slots[i].live && t - slots[1 - i].seen >= FORGET) {
+        slots[i].agree += (1 - Math.exp(-dt / DOUBT)) * ((d.label === slots[i].side ? 1 : -1) - slots[i].agree);
+        if (slots[i].agree < -0.5) { trade(); i = 1 - i; }
+      }
+      return i === 0 ? [d, null] : [null, d];
     }
     const [a, b] = dets;
-    // with no past to go on, the hand further left is the left one, whatever the model called it
-    const fresh = t - slots[0].seen >= FORGET && t - slots[1].seen >= FORGET;
-    const order = (/** @type {typeof a} */ l, /** @type {typeof a} */ r) => (fresh && palmOf(l.points).x > palmOf(r.points).x ? 2 : 0);
-    const ab = cost(a, slots[0], t) + cost(b, slots[1], t) + order(a, b);
-    const ba = cost(b, slots[0], t) + cost(a, slots[1], t) + order(b, a);
-    return ab <= ba ? [a, b] : [b, a];
+    const [l, r] = palmOf(a.points).x <= palmOf(b.points).x ? [a, b] : [b, a];
+    const asSeen = cost(l, slots[0], t) + cost(r, slots[1], t), otherWay = cost(r, slots[0], t) + cost(l, slots[1], t);
+    if (asSeen <= otherWay + 0.1) return [l, r];
+    // They are the other way round from what was remembered. Hands that were both in view have crossed, and keep their names.
+    // If one has only just come up, the names were a guess, and the hand further left is the left one.
+    if (held ? t - slots[1].seen < FORGET : together >= TOGETHER) return [r, l];
+    trade();
+    return [l, r];
   }
 
-  /** The model sometimes reports one hand twice. @param {Detection["hands"]} hands */
+  /** @param {Detection["hands"][number]} h */
+  const sizeOf = (h) => dist2(h.points[0], h.points[9]);
+
+  /**
+   * The model sometimes reports one hand twice, the second time badly: on top of the first, or tiny and beside it. Two
+   * hands of one person have their palms almost a hand size apart even when the fingertips touch.
+   * @param {Detection["hands"][number]} a @param {Detection["hands"][number]} b
+   */
+  function isGhost(a, b) {
+    const big = Math.max(sizeOf(a), sizeOf(b)) || 0.1, small = Math.min(sizeOf(a), sizeOf(b));
+    const palms = dist2(palmOf(a.points), palmOf(b.points)) / big;
+    const apart = a.points.reduce((sum, p, i) => sum + dist2(p, b.points[i]), 0) / 21 / big;
+    return palms < 0.45 || apart < 0.45 || (small < 0.45 * big && palms < 1.3);
+  }
+
+  /** One of each pair of the same hand is kept: the surer one, or the whole one when the other is tiny. @param {Detection["hands"]} hands */
   function dedupe(hands) {
     const good = hands.filter((h) => h.score >= MIN_SCORE && h.points.length === 21).sort((p, q) => q.score - p.score);
     const kept = /** @type {typeof good} */ ([]);
     for (const h of good) {
-      const size = dist2(h.points[0], h.points[9]) || 0.1;
-      if (!kept.some((k) => dist2(palmOf(k.points), palmOf(h.points)) < 0.3 * size)) kept.push(h);
+      const i = kept.findIndex((k) => isGhost(k, h));
+      if (i < 0) kept.push(h);
+      else if (sizeOf(kept[i]) < 0.45 * sizeOf(h)) kept[i] = h;
     }
     // the one-hand view picks among all of them by where its hand was, so two people cannot swap it
     return view === "window" ? kept : kept.slice(0, slots.length);
@@ -228,9 +263,13 @@ export function createHands(view) {
   }
 
   return {
-    update(detection, t) {
+    update(detection, t, held = false) {
+      const dt = Math.min(Math.max(t - lastT, 0), 100);
+      lastT = t;
       const dets = detection ? dedupe(detection.hands) : [];
-      const chosen = assign(dets, t);
+      const chosen = assign(dets, t, dt, held);
+      if (chosen[0] && chosen[1]) together += dt;
+      else if (slots.some((s) => t - s.seen >= FORGET)) together = 0;
       /** @type {Hand[]} */
       const out = [];
       slots.forEach((s, i) => {

@@ -29,7 +29,7 @@ export function detection(r, t) {
   return {
     t,
     hands: r.hands.map((/** @type {any} */ k) => ({
-      label: k.label === "Left" ? "right" : "left", score: k.score,
+      label: k.label === "Left" ? "left" : "right", score: k.score,
       points: k.p.map((/** @type {number[]} */ p) => ({ x: p[0] * ax, y: p[1] * ay, z: p[2] * ax })),
       world: k.w.map((/** @type {number[]} */ p) => ({ x: p[0], y: p[1], z: p[2] })),
     })),
