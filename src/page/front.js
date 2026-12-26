@@ -155,7 +155,7 @@ export function createFront(dom) {
     if (!raf) raf = requestAnimationFrame(loop);
   }
 
-  new ResizeObserver(resize).observe(dom.sheet);
+  new ResizeObserver(() => requestAnimationFrame(resize)).observe(dom.sheet);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { cancelAnimationFrame(raf); raf = 0; }
     else if (playing) { origin = 0; start(); }

@@ -165,11 +165,14 @@ async function start(which) {
   }
 }
 
+/** A frame gap longer than this, in ms, is a stall of the page and not the person's doing. */
+const STALL = 300;
+
 /** @param {NonNullable<typeof run>} r @param {View} which */
 function loop(r, which) {
   let hands = createHands(which), ritual = createRitual(which);
   let current = /** @type {Hand[]} */ ([]);
-  let busy = false, errors = 0;
+  let busy = false, errors = 0, last = 0, skipped = 0;
   let recording = false, released = false, landedAt = 0;
   const ro = new ResizeObserver(() => r.stage.resize());
   ro.observe(session.canvas);
@@ -187,7 +190,11 @@ function loop(r, which) {
     if (!r.running) return;
     r.raf = requestAnimationFrame(frame);
     if (document.hidden || r.video.readyState < 2) return;
-    const now = performance.now();
+    const raw = performance.now();
+    // A frame that comes seconds late (a slow phone, a software renderer) would look like a hand lost for that long. Hand time skips such stalls.
+    if (last && raw - last > STALL) skipped += raw - last - STALL / 3;
+    last = raw;
+    const now = raw - skipped;
     if (!busy) {
       busy = true;
       Promise.resolve().then(() => r.tracker.detect(r.video, now)).then((det) => {
