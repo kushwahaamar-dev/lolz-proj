@@ -117,7 +117,7 @@ const forget = (s) => {
 /**
  * `held` says that a hand is carrying Purple: until it is gone no hand changes its name.
  * @param {View} view
- * @returns {{ update(detection: Detection | null, t: number, held?: boolean): Hand[] }}
+ * @returns {{ update(detection: Detection | null, t: number, held: boolean): Hand[] }}
  */
 export function createHands(view) {
   const slots = view === "mirror" ? [makeSlot("left"), makeSlot("right")] : [makeSlot("right")];
@@ -263,7 +263,7 @@ export function createHands(view) {
   }
 
   return {
-    update(detection, t, held = false) {
+    update(detection, t, held) {
       const dt = Math.min(Math.max(t - lastT, 0), 100);
       lastT = t;
       const dets = detection ? dedupe(detection.hands) : [];

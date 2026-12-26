@@ -43,7 +43,7 @@ function build() {
   const hands = createHands(view), ritual = createRitual(view);
   scenes = []; events = [];
   for (let t = 0; t <= MOMENTS.end; t += 1000 / hz) {
-    const s = ritual.step(hands.update(source(t), t), t);
+    const s = ritual.step(hands.update(source(t), t, false), t);
     scenes.push(s);
     for (const what of s.happened) events.push({ t, what });
   }

@@ -360,6 +360,6 @@ export function scriptedHands(view, which, options) {
   return (t) => {
     if (t < last) hands = createHands(view);
     last = t;
-    return hands.update(detect(t), t);
+    return hands.update(detect(t), t, false); // scripted hands always come with the right names, so none is ever renamed
   };
 }

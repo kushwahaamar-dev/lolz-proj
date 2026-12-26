@@ -19,14 +19,15 @@ export function play(view, source, o = {}) {
   const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   /** @type {Scene[]} */ const scenes = [];
   /** @type {{ t: number; what: string }[]} */ const events = [];
-  let prev = -1;
+  let prev = -1, held = false;
   for (let k = 0; ; k++) {
     let t = from + k * step;
     if (o.jitter) t += (rand() - 0.5) * step * o.jitter;
     if (t <= prev) t = prev + 0.5;
     if (t > to) break;
     prev = t;
-    const scene = ritual.step(hands.update(source(t), t), t);
+    const scene = ritual.step(hands.update(source(t), t, held), t);
+    held = scene.phase === "holding";
     scenes.push(scene);
     for (const what of scene.happened) events.push({ t, what });
   }

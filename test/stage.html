@@ -47,7 +47,7 @@ window.__setup = async (o) => {
 window.__to = (ms, o = {}) => {
   let s = null;
   while (t <= ms) {
-    s = ritual.step(hands.update(source(t), t), t);
+    s = ritual.step(hands.update(source(t), t, false), t);
     for (const h of s.happened) log.push({ t: Math.round(t), what: h });
     if (!o.skipDraw || t + step > ms) stage.draw(s, img);
     lastScene = s;
@@ -64,7 +64,7 @@ window.__lum = () => {
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
   const out = [];
   while (t <= MOMENTS.end + 500) {
-    const s = ritual.step(hands.update(source(t), t), t);
+    const s = ritual.step(hands.update(source(t), t, false), t);
     stage.draw(s, img);
     x2.drawImage(canvas, 0, 0, w, h);
     const d = x2.getImageData(0, 0, w, h).data;
@@ -103,7 +103,7 @@ window.__run = async (until) => {
   const levels = [];
   let next = 500;
   while (t <= until) {
-    const s = ritual.step(hands.update(source(t), t), t);
+    const s = ritual.step(hands.update(source(t), t, false), t);
     stage.draw(s, img);
     lastScene = s;
     if (t >= next) { levels.push(stage.stats.level); next += 500; }

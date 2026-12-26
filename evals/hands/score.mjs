@@ -41,7 +41,7 @@ export function read(r, frames = 19) {
   if (!r.hands?.length) return { pose: /** @type {Pose | "none"} */ ("none"), size: 0, aim: null };
   const hands = createHands("window");
   let out = [];
-  for (let k = 0, t = 0; k < frames; k++, t += 33) out = hands.update(detection(r, t), t);
+  for (let k = 0, t = 0; k < frames; k++, t += 33) out = hands.update(detection(r, t), t, false);
   return out.length ? { pose: out[0].pose, size: out[0].size, aim: out[0].aim, straight: out[0].straight } : { pose: "none", size: 0, aim: null };
 }
 

@@ -2,6 +2,8 @@
 
 Unofficial fan work. Hold Blue in one hand and Red in the other, push them together, point, and Hollow Purple erases a path through your own room. It runs in a web page, with your camera, and nothing is installed or sent anywhere.
 
+Try it: https://make-hollow-purple.vercel.app
+
 This is not made by, or connected to, the makers of Jujutsu Kaisen. It uses no official art, footage, voices, music or logos.
 
 ## What is in the page
@@ -25,6 +27,8 @@ During a session the picture is drawn by `src/stage/`, the sound by `src/sound.j
     open http://127.0.0.1:8000/
 
 Camera access needs `https`, or `localhost` / `127.0.0.1`.
+
+`vercel.json` holds the headers of the hosted page: the same content security policy as in `index.html`, the camera for this page only, no microphone. `.vercelignore` keeps the tests and measurements off the host.
 
 Useful addresses: `?still=1&step=98` shows one step of the front page drawing with nothing moving (steps are 1/24 s). `?demo=uncross-aside`, `?demo=open-at-camera` and the other names in `SCRIPTS` (src/script.js) make the page see those hands. `?fail=load` and `?fail=detect` make the tracker fail so the failure messages can be seen.
 

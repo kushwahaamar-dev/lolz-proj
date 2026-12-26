@@ -289,10 +289,11 @@ test("a long hole in time (the tab was hidden) drops what was half built, and no
   const base = scriptedDetections("mirror", "uncross-aside");
   const hands = createHands("mirror"), ritual = createRitual("mirror");
   /** @type {string[]} */ const happened = [];
-  let purpleBefore = false, purpleAfter = false;
+  let purpleBefore = false, purpleAfter = false, held = false;
   const times = [...Array.from({ length: 313 }, (_, i) => i * 16), ...Array.from({ length: 200 }, (_, i) => 13000 + i * 16)];
   for (const t of times) {
-    const scene = ritual.step(hands.update(base(t < 5100 ? t : t - 8000), t), t);
+    const scene = ritual.step(hands.update(base(t < 5100 ? t : t - 8000), t, held), t);
+    held = scene.phase === "holding";
     happened.push(...scene.happened);
     if (t < 5100 && scene.purple) purpleBefore = true;
     if (t >= 13000 && scene.purple) purpleAfter = true;

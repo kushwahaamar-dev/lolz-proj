@@ -226,7 +226,7 @@ function loop(r, which) {
     // A camera that stops delivering pictures (a phone call, a muted track) keeps its last picture on the video. That is no
     // evidence the hands are still there: after half a second the hands count as lost.
     if (r.video.currentTime !== pictureTime) { pictureTime = r.video.currentTime; pictureAt = raw; }
-    else if (raw - pictureAt > FROZEN && current.length) current = hands.update(null, now);
+    else if (raw - pictureAt > FROZEN && current.length) current = hands.update(null, now, held);
     if (!busy) {
       busy = true;
       Promise.resolve().then(() => r.tracker.detect(r.video, now)).then((det) => {

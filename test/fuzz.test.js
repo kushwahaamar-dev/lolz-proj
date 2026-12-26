@@ -71,7 +71,7 @@ for (const view of /** @type {View[]} */ (["mirror", "window"])) {
       });
       const hands = createHands(view), ritual = createRitual(view);
       let t = r() * 100, last = t;
-      let alive = false, held = 0, eligible = false, lastRelease = -1e9;
+      let alive = false, carried = false, held = 0, eligible = false, lastRelease = -1e9;
       for (let i = 0; i < FRAMES; i++) {
         t += 8 + r() * 62;
         const dt = Math.min(t - last, TIMES.maxStep);
@@ -81,7 +81,8 @@ for (const view of /** @type {View[]} */ (["mirror", "window"])) {
         if (dice < 0.05) detection = { t, hands: [garbageHand(r), garbageHand(r)].slice(0, Math.floor(r() * 3)) };
         else if (dice < 0.08) detection = null;
         frames++;
-        const scene = ritual.step(hands.update(detection, t), t);
+        const scene = ritual.step(hands.update(detection, t, carried), t);
+        carried = scene.phase === "holding";
         const carrier = view === "window" ? scene.hands[0] : scene.hands.find((h) => h.side === "right");
 
         // an independent count of how long Purple has been held in a clear pose
