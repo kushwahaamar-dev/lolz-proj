@@ -73,7 +73,7 @@ export function drawSheet(ctx, w, h, dpr, run, cells, step, pal) {
   const top = h * 0.36;
   const first = Math.floor(step - top / ROW) - 1, last = Math.ceil(step + (h - top) / ROW) + 1;
   const x0 = 4, grid = FRAME_COL + COLS.reduce((a, c) => a + c.w, 0), actionX = x0 + grid;
-  const font = '600 10px "Zen Kaku Gothic New", system-ui, sans-serif';
+  const font = '700 11px "Zen Kaku Gothic New", system-ui, sans-serif';
   ctx.textBaseline = "middle"; ctx.font = font;
   for (let n = first; n <= last; n++) {
     if (n < 0 || n >= run.length) continue;
@@ -82,7 +82,7 @@ export function drawSheet(ctx, w, h, dpr, run, cells, step, pal) {
     ctx.strokeStyle = pal.line; ctx.lineWidth = sec ? 1.6 : 0.6;
     ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(w - 4, y); ctx.stroke();
     if (sec) { ctx.fillStyle = pal.graphite; ctx.textAlign = "left"; ctx.fillText(`${n / FPS}s`, x0 + 2, y + ROW / 2); }
-    else if (n % 6 === 0) { ctx.fillStyle = pal.line; ctx.textAlign = "right"; ctx.fillText(String(n % FPS), x0 + FRAME_COL - 4, y + ROW / 2); }
+    else if (n % 6 === 0) { ctx.fillStyle = pal.graphite; ctx.textAlign = "right"; ctx.fillText(String(n % FPS), x0 + FRAME_COL - 4, y + ROW / 2); }
     let x = x0 + FRAME_COL;
     for (let c = 0; c < 3; c++) {
       const v = cells[c][n];

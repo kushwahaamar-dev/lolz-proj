@@ -101,8 +101,8 @@ export function drawPurple(ctx, x, y, R, k) {
   chords(ctx, x, y, r, -38, gap, k.pal.red, k, 3, 0.75, k.dpr * 1.3);
   // the black heart: a soft pressed-down fill with graphite scribble on top
   const heart = wobble(arc(x, y, r * 0.44, 22), 9, k.boil, k.dpr * 1.6, 5);
-  ctx.fillStyle = k.pal.graphite; ctx.globalAlpha = 0.62; ctx.beginPath(); smoothPath(ctx, heart); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
-  chords(ctx, x, y, r * 0.44, 70, gap * 0.6, k.pal.graphite, k, 4, 0.55, k.dpr * 1.3);
+  ctx.fillStyle = k.pal.graphite; ctx.globalAlpha = 0.96; ctx.beginPath(); smoothPath(ctx, heart); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+  chords(ctx, x, y, r * 0.44, 70, gap * 0.6, k.pal.graphite, k, 4, 0.9, k.dpr * 1.3);
   for (const [i, c] of [k.pal.blue, k.pal.red].entries()) pencil(ctx, arc(x, y, r * (1 + i * 0.035), 30), { key: 300 + i, boil: k.boil, color: c, width: k.dpr * 2.2, alpha: 0.9, amp: k.dpr * 1.2 });
   pencil(ctx, arc(x, y, r * 1.07, 30), { key: 310, boil: k.boil, color: k.pal.graphite, width: k.dpr * 1.2, alpha: 0.85, amp: k.dpr * 1.4 });
   // arcs jumping off the edge

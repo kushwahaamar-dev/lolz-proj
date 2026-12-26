@@ -34,12 +34,12 @@ test("a hole is one closed outline and the clip path keeps the rest of the paper
     assert.ok(hole.length > 20);
     assert.ok(hole.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
   }
-  assert.ok(round.every((p) => Math.hypot(p.x - 100, p.y - 100) > 25 && Math.hypot(p.x - 100, p.y - 100) < 55));
+  assert.ok(round.every((p) => Math.hypot(p.x - 100, p.y - 100) > 20 && Math.hypot(p.x - 100, p.y - 100) < 65));
   assert.ok(Math.max(...trench.map((p) => p.x)) > 640 && Math.min(...trench.map((p) => p.x)) < 80);
-  // along the trench the edge sits one radius (30 to 50, with some tear) from the line between the two ends
+  // along the trench the edge sits one radius from the line between the two ends: 30 to 50, narrowing by up to 40 percent, with some tear
   const away = (/** @type {{x:number;y:number}} */ p) => Math.abs((500 * (p.y - 100) - 60 * (p.x - 100)) / Math.hypot(500, 60));
   const middle = trench.filter((p) => p.x > 250 && p.x < 450);
-  assert.ok(middle.length > 6 && middle.every((p) => away(p) > 28 && away(p) < 52), JSON.stringify(middle.map(away)));
+  assert.ok(middle.length > 6 && middle.every((p) => away(p) > 20 && away(p) < 52), JSON.stringify(middle.map(away)));
   const clip = clipWithHoles(800, 600, [round]);
   assert.match(clip, /^path\(evenodd, "M-60 -60H860V660H-60ZM/);
   assert.equal(clipWithHoles(800, 600, []).split("M").length, 2);

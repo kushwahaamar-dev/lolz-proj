@@ -21,7 +21,7 @@
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --ink-blue: rgb(18, 70, 190); --ink-red: rgb(176, 24, 56); --desk: #090a0d; --paper: #c4ccda; --paper-low: #b6bfce; --sheet-line: rgba(40, 70, 120, 0.55); --focus: #0f3fb8; }
+  :root { --ink-blue: rgb(18, 70, 190); --ink-red: rgb(150, 18, 46); --desk: #090a0d; --paper: #c4ccda; --paper-low: #b6bfce; --sheet-line: rgba(40, 70, 120, 0.55); --focus: #0f3fb8; }
 }
 
 * { box-sizing: border-box; }
@@ -119,6 +119,11 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 @media (min-width: 1181px) { .sheet { padding-right: 56px; } }
 @media (max-width: 1180px) { .timesheet { display: none; } }
 @media (max-width: 700px) { .tag b { display: none; } .cutbox { grid-template-columns: 1.7fr 0.7fr 0.9fr; } }
+@media (max-width: 880px) {
+  .page { grid-template-columns: 1fr; }
+  .sheet { padding-top: 40px; }
+  .frame { aspect-ratio: 6 / 5; }
+}
 @media (max-width: 520px) {
   .sheet { padding-top: 36px; padding-bottom: 18px; }
   .frame { aspect-ratio: auto; height: 30svh; min-height: 150px; }
@@ -129,11 +134,6 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
   h1 { font-size: 1.85rem; }
   .lead { font-size: 1.0625rem; margin-bottom: 1em; }
   .go { display: block; width: 100%; box-shadow: 0 0 0 2px var(--paper), 5px 5px 0 2px var(--pencil-blue), 8px 8px 0 2px var(--pencil-red); }
-}
-@media (max-width: 880px) {
-  .page { grid-template-columns: 1fr; }
-  .sheet { padding-top: 40px; }
-  .frame { aspect-ratio: 6 / 5; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   .sheet { padding-top: 34px; }
@@ -191,33 +191,34 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 }
 @keyframes boil { to { background-position-y: 150%; } }
 @media (max-height: 520px) and (orientation: landscape) {
-  .hint { white-space: nowrap; font-size: min(5vw, 9vh); bottom: 7%; }
+  .hint { white-space: nowrap; font-size: min(4.6vw, 8.5vh); bottom: auto; top: calc(max(6px, env(safe-area-inset-top)) + 54px); }
 }
 .after { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(94vw, 40rem); z-index: 4; display: grid; gap: 12px; justify-items: center; }
 .after .row, .slip .row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
 .after .row { display: grid; grid-template-columns: auto auto; justify-content: center; }
 .after .row .go-again { grid-column: 1 / -1; justify-self: center; order: -1; }
 .slip .big { min-height: 56px; font-size: 1.25rem; }
-.after .keep { margin: 0; padding: 4px 10px; background: var(--paper); color: var(--ink); border: 1.5px solid var(--graphite); font-size: 0.9375rem; text-align: center; }
+.after .keep { margin: 0; color: #fff; font-size: 0.9375rem; text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.9); }
+.after .chip { font-size: 1.0625rem; min-height: 48px; padding: 0 22px; }
 .go-again { background: var(--graphite); color: #fff; box-shadow: 4px 4px 0 var(--pencil-blue), 7px 7px 0 var(--pencil-red); }
 .replay { position: absolute; inset: 0; z-index: 5; background: #000d; display: grid; place-items: center; align-content: center; gap: 14px; padding: 14px; }
 .replay video { max-width: 100%; max-height: calc(100% - 70px); background: #000; }
 
 .words-live { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.word { position: absolute; top: max(4%, 3.4rem); left: 50%; translate: -50% 0; text-align: center; color: var(--paper); animation: stamp 1.5s both; }
+.word { position: absolute; top: max(4%, 3.4rem); left: 50%; translate: -50% 0; text-align: center; color: var(--paper); animation: stamp 1s both; }
 .word ruby { font: 900 clamp(6rem, 22vmin, 14rem)/1 "Noto Words", var(--font); ruby-position: over; }
 .word rt { font: 700 clamp(1.4rem, 4vmin, 2.4rem)/1.2 var(--font); letter-spacing: 0.3em; }
 .word .en { display: block; font: 700 clamp(1.6rem, 5vmin, 3rem)/1.1 var(--font); }
-.word.blue { left: 24%; text-shadow: 0.06em 0.05em 0 var(--pencil-blue), 0 0 0.4em #000a; }
-.word.red { left: 76%; text-shadow: 0.06em 0.05em 0 var(--pencil-red), 0 0 0.4em #000a; }
-.word.purple { text-shadow: 0.05em 0.04em 0 var(--pencil-blue), -0.05em -0.04em 0 var(--pencil-red), 0 0 0.4em #000a; }
+.word.blue { left: 24%; text-shadow: 0.06em 0.05em 0 var(--pencil-blue), 0 0 12px rgba(0, 0, 0, 0.5); }
+.word.red { left: 76%; text-shadow: 0.06em 0.05em 0 var(--pencil-red), 0 0 12px rgba(0, 0, 0, 0.5); }
+.word.purple { color: #f1eaff; -webkit-text-stroke: 1.5px rgb(150, 92, 255); paint-order: stroke fill; text-shadow: 0 0 12px rgba(0, 0, 0, 0.5); }
 @keyframes stamp {
-  0% { opacity: 0; scale: 1.7; rotate: -5deg; }
-  12% { opacity: 1; scale: 1; rotate: -2deg; }
-  80% { opacity: 1; scale: 1; rotate: -2deg; }
+  0% { opacity: 0; scale: 1.5; rotate: -5deg; }
+  15% { opacity: 1; scale: 1; rotate: -2deg; }
+  68% { opacity: 1; scale: 1; rotate: -2deg; }
   100% { opacity: 0; scale: 1.02; rotate: -2deg; }
 }
-.calm .word { animation: calm 1.5s both; }
+.calm .word { animation: calm 1s both; }
 @keyframes calm { 0% { opacity: 0; } 20%, 75% { opacity: 1; } 100% { opacity: 0; } }
 
 .problem { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: rgba(8, 10, 14, 0.78); }
@@ -228,14 +229,15 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 
 @media (prefers-reduced-motion: reduce) {
   .go, .go:hover, .go:active { transition: none; }
-  .word { animation: calm 1.5s both; }
+  .word { animation: calm 1s both; }
   .hint::after { animation: none; }
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
-  .word { top: 2%; }
-  .word ruby { font-size: min(22vmin, 15vh); }
-  .word rt { font-size: 2.6vh; }
-  .word .en { font-size: 4vh; }
+  .word { top: 8px; }
+  .word ruby { font-size: max(18vh, 4rem); }
+  .word rt { font-size: 3vh; }
+  .word .en { font-size: 4.5vh; }
+  .word.purple { left: 84%; top: 28%; }
   .bar { top: max(6px, env(safe-area-inset-top)); }
 }

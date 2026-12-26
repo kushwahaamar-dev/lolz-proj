@@ -27,6 +27,7 @@ const flashBox = /** @type {HTMLInputElement} */ ($("flash"));
 const pauseBtn = $("pause");
 const goBtn = /** @type {HTMLButtonElement} */ ($("go"));
 flashBox.checked = !reduced;
+if (reduced) $("flashnote").textContent = "Flash is off because your device asked for less motion. You can tick it to turn it on.";
 
 const front = createFront({
   sheet: $("sheet"), frame: $("frame"), art: /** @type {HTMLCanvasElement} */ ($("art")), edge: /** @type {HTMLCanvasElement} */ ($("edge")),

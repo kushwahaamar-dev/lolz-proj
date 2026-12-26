@@ -47,8 +47,8 @@ export function createSession(root, say, on) {
   const words = h("div", { class: "words-live", "aria-hidden": "true" });
 
   const keep = h("p", { class: "keep" }, ["This take is kept on this device only. It is deleted when you start another or leave."]);
-  const watchBtn = h("button", { type: "button", class: "big" }, ["Watch again"]);
-  const saveBtn = h("button", { type: "button", class: "big" }, ["Save"]);
+  const watchBtn = h("button", { type: "button", class: "chip" }, ["Watch again"]);
+  const saveBtn = h("button", { type: "button", class: "chip" }, ["Save"]);
   const againBtn = h("button", { type: "button", class: "big go-again" }, ["Again"]);
   const after = h("div", { class: "after", hidden: "" }, [h("div", { class: "row" }, [watchBtn, saveBtn, againBtn]), keep]);
 
@@ -96,7 +96,7 @@ export function createSession(root, say, on) {
     const w = WORDS[which];
     const el = h("div", { class: `word ${which}` }, [h("ruby", { lang: "ja" }, [w.kanji, h("rt", {}, [w.reading])]), h("span", { class: "en" }, [w.english])]);
     words.append(el);
-    setTimeout(() => el.remove(), 1600);
+    setTimeout(() => el.remove(), 1100);
   }
 
   return {

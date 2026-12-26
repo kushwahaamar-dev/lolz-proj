@@ -21,13 +21,14 @@ export function torn(a, b, ra, rb, crawl) {
   const out = /** @type {P[]} */ ([]);
   const jag = (/** @type {number} */ s, /** @type {number} */ side) => 1 + 0.09 * noise(s * 0.035 + side * 40, 7 + crawl * 3) + 0.05 * noise(s * 0.13, 19 + crawl * 5) + 0.018 * noise(s * 0.6, 3 + crawl * 11);
   const steps = Math.max(2, Math.min(140, Math.round(L / 9)));
-  const R = (/** @type {number} */ t) => ra + (rb - ra) * t;
-  // start cap round a, up one side, cap round b, back down the other
+  const R = (/** @type {number} */ t) => (ra + (rb - ra) * t) * (L > 0.5 ? 1 - 0.4 * t : 1);
+  const tearCap = (/** @type {number} */ i, /** @type {number} */ seed) => 1 + 0.3 * noise(i * 2.3 + seed, 41 + crawl * 9);
+  // a torn end round a, up one side, a torn end round b, back down the other
   const capA = Math.max(10, Math.round(ra / 8)), capB = Math.max(10, Math.round(rb / 8));
   const at = (/** @type {P} */ c, /** @type {number} */ q, /** @type {number} */ r) => ({ x: c.x + (ux * Math.cos(q) + nx * Math.sin(q)) * r, y: c.y + (uy * Math.cos(q) + ny * Math.sin(q)) * r });
-  for (let i = 0; i <= capA; i++) out.push(at(a, Math.PI / 2 + (Math.PI * i) / capA, ra * jag(i * 20, 3)));
+  for (let i = 0; i <= capA; i++) out.push(at(a, Math.PI / 2 + (Math.PI * i) / capA, ra * jag(i * 20, 3) * tearCap(i, 0)));
   for (let i = 1; i < steps; i++) { const t = i / steps, r = R(t) * jag(t * L, 1); out.push({ x: a.x + dx * t - nx * r, y: a.y + dy * t - ny * r }); }
-  for (let i = 0; i <= capB; i++) out.push(at(b, -Math.PI / 2 + (Math.PI * i) / capB, rb * jag(i * 20 + 500, 5)));
+  for (let i = 0; i <= capB; i++) out.push(at(b, -Math.PI / 2 + (Math.PI * i) / capB, rb * jag(i * 20 + 500, 5) * tearCap(i, 60)));
   for (let i = steps - 1; i > 0; i--) { const t = i / steps, r = R(t) * jag(t * L, 2); out.push({ x: a.x + dx * t + nx * r, y: a.y + dy * t + ny * r }); }
   return out;
 }

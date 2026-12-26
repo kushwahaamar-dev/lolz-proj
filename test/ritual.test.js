@@ -51,10 +51,11 @@ test("window: Blue sits on the index fingertip and Red on the middle one", () =>
   assert.deepEqual([s.red.x, s.red.y], [h.middle.x, h.middle.y]);
 });
 
-test("Purple is about a quarter of the short side across when it is held", () => {
+test("the black heart of Purple is about a quarter of the short side across when it is held", () => {
   const { scenes } = playScript("mirror", "uncross-aside");
   const held = scenes.filter((s) => s.phase === "holding").at(-1)?.purple;
-  assert.ok(held && held.r * 2 > 0.2 && held.r * 2 < 0.3, `diameter ${held && held.r * 2}`);
+  // the shader draws the heart at 0.84 of the radius
+  assert.ok(held && held.r * 2 * 0.84 > 0.22 && held.r * 2 * 0.84 < 0.3, `heart diameter ${held && held.r * 1.68}`);
 });
 
 for (const view of /** @type {View[]} */ (["mirror", "window"])) {
