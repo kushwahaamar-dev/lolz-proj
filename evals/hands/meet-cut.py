@@ -1,4 +1,4 @@
-"""Cuts hands out of HaGRID pictures with plain backgrounds, for meet.py. python3 meet-cut.py HAGRID_IMAGES OUT"""
+"""Cuts hands out of HaGRID pictures with plain backgrounds, for films.py. python3 meet-cut.py HAGRID_IMAGES OUT"""
 import sys
 import cv2
 import numpy as np

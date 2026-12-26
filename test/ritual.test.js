@@ -356,8 +356,42 @@ test("a second try with the fingers already together asks for the V to open inst
   assert.ok(late.some((s) => s.reopen) && late.every((s) => !s.purple));
 });
 
-test("window: the join closes above the widest gap a real closed two-finger hand measured (0.29 hand sizes)", () => {
-  assert.ok(REACH.window.near > 0.29 && REACH.window.near < 0.42);
+/**
+ * One hand in the window view, its two fingertips `gap` hand sizes apart, as hands.js would report it.
+ * @param {number} gap @param {import("../src/types").Pose} pose @returns {import("../src/types").Hand}
+ */
+const fingers = (gap, pose) => {
+  const point = (/** @type {number} */ x) => ({ x, y: 0.8, z: 0 });
+  return { side: "right", pose, straight: { thumb: false, index: true, middle: true, ring: false, little: false }, points: [], palm: { x: 0.5, y: 1 }, size: 0.3, index: point(0.5 - gap * 0.15), middle: point(0.5 + gap * 0.15), tip: point(0.5), aim: { x: 0, y: -1, z: 0 }, unseen: 0 };
+};
+/** Plays a list of [until, gap, pose] and gives back what happened. @param {[number, number, import("../src/types").Pose][]} keys */
+const fingerPlay = (keys) => {
+  const ritual = createRitual("window");
+  /** @type {{ t: number; what: string }[]} */ const events = [];
+  let k = 0;
+  for (let t = 0; k < keys.length; t += 33) {
+    if (t >= keys[k][0]) { k++; continue; }
+    for (const what of ritual.step([fingers(keys[k][1], keys[k][2])], t).happened) events.push({ t, what });
+  }
+  return events;
+};
+
+test("window: closing is judged against the person's own V, so fingers that do not close all the way still join", () => {
+  // the narrowest and widest V and the loosest closed fingers measured on 87 real hands of each
+  assert.ok(REACH.window.near > 0.29 && REACH.window.loose >= 0.39 && REACH.window.loose < 0.42);
+  for (const [open, close] of [[0.42, 0.29], [0.67, 0.33], [0.9, 0.39]]) {
+    const events = fingerPlay([[1500, open, "vee"], [4000, close, "two"], [5000, 0.9, "open"]]);
+    assert.deepEqual(named(events, ["purple", "release", "lost"]), ["purple", "release"], `a V of ${open} closed to ${close}`);
+  }
+  for (const open of [0.42, 0.67, 0.9]) assert.ok(!when(fingerPlay([[6000, open, "two"]]), "purple"), `a V of ${open} held open does not join, even when it is read as closed`);
+  assert.ok(!when(fingerPlay([[1500, 0.67, "vee"], [6000, 0.45, "vee"]]), "purple"), "a V that only relaxes does not join");
+});
+
+test("window: closed fingers that the pose reader still calls a V keep Purple, and a real V drops it", () => {
+  const kept = fingerPlay([[1500, 0.67, "vee"], [4000, 0.26, "vee"], [5000, 0.9, "open"]]);
+  assert.deepEqual(named(kept, ["purple", "release", "lost"]), ["purple", "release"]);
+  const dropped = fingerPlay([[1500, 0.67, "vee"], [3000, 0.26, "vee"], [4500, 0.67, "vee"]]);
+  assert.deepEqual(named(dropped, ["purple", "release", "lost"]), ["purple", "lost"]);
 });
 
 /** Hands that come together, touch from 3900 on and part again at 6000. */

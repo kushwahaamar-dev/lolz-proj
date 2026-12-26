@@ -61,7 +61,11 @@ MediaPipe used to name hands as if the picture were a mirror, and its documentat
 
 A name is still only a hint. When the second hand comes up, the hand further left is the left one. A lone hand changes its name only after the model has disagreed for about 0.4 s. While a hand carries Purple, nothing is renamed.
 
-## Two hands meeting (`meet-cut.py`, `meet.py`, `meet.mjs`)
+## Films made of photos of real hands (`films.py`, `films.mjs`)
+
+Played through the real model, `hands.js` and `ritual.js`. No person has been filmed doing this: these are photos moved about by a script.
+
+### Two hands meet (`meet-cut.py`, `meet.html`)
 
 Five HaGRID hands, each with its own mirror image as the other hand, over a photo of a room: raised apart, tips brought together, left hand taken away, right hand opened. 120 films: four leans from nearly upright to lying flat, hand sizes 0.12, 0.2 and 0.28 of the picture height, tips just touching or overlapping. Counted as good when Purple forms and goes when the hand opens.
 
@@ -73,7 +77,9 @@ Five HaGRID hands, each with its own mirror image as the other hand, over a phot
 
 Most of the 17 without Purple are hands cut off at the wrist that the model never finds as a second hand. Where hands touch, it often sees one hand or a wrong finger, so two hands that were closing in and are then seen as one, near where they were, count as touching. A second hand on top of the first, or tiny and beside it, is dropped as a ghost: that catches 152 of 172 ghosts and 13 of 10,446 real pairs, all 13 overlapping in a way real hands cannot.
 
-These are photos of hands moved about by a script. No person has been filmed doing this.
+### One hand closes a V (`close.html`)
+
+60 sets of three HaGRID photos (V from the back, two closed fingers from the back, open palm), each shown in the same place of a phone-shaped picture. In 8 the model finds no hand in one of the photos, and in 7 it does not read the V as one. The other 45 all make Purple and let it go when the hand opens. Three of them used to fail: one closed its fingers no tighter than 0.32 hand sizes, where the limit was 0.3, and in two the pose reader went on calling the closed fingers a V, so Purple came and was dropped a third of a second later. In these photos a V is 0.54 to 1.13 hand sizes wide at the tips and closed fingers 0.11 to 0.39. Closed is now a little over half of the V that was shown (never under 0.3 or over 0.4), and fingers that closed count as closed until they part again.
 
 ## Aim
 
@@ -93,4 +99,4 @@ Ten signers, 5 per half, and Hugging Face sets skew towards studio backgrounds. 
 
 ## Scripts
 
-`meet-cut.py`, `meet.py` / `meet.html`, `meet.mjs` (two hands meeting), `collect.py` / `collect.html` (pictures), `collect_video.py` / `collect-video.html` (video), `score.mjs` (tables above), `tune.mjs` (fits `CROSS`, `STRAIGHT`, `VEE` on the tuning half), `video.mjs` (dropouts, labels, jitter), `aim.mjs` (aim table).
+`meet-cut.py`, `films.py` / `meet.html` / `close.html`, `films.mjs` (films of photos), `collect.py` / `collect.html` (pictures), `collect_video.py` / `collect-video.html` (video), `score.mjs` (tables above), `tune.mjs` (fits `CROSS`, `STRAIGHT`, `VEE` on the tuning half), `video.mjs` (dropouts, labels, jitter), `aim.mjs` (aim table).

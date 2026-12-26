@@ -290,7 +290,8 @@ function tracksFor(view, plan, width, height) {
       if (mirror) carrier.push({ t: 3000, tip: [cx + 0.4, 0.52], roll: -10 }, { t: 3900, tip: touch, roll: -28 });
       else carrier.push({ t: 3700, pose: "two", tip: touch, roll: 3 });
       if (plan.earlyCross) {
-        carrier.push({ t: born + 30, pose: "two" }, { t: born + 130, pose: "crossed" }, { t: born + 450 }, { t: born + 650, pose: "two" }, { t: 6300 }, { t: 6800, tip: gone });
+        // soon enough that Purple, which comes a little sooner for some than for others, has never been held for the full 400 ms
+        carrier.push({ t: born + (mirror ? 30 : 10), pose: "two" }, { t: born + (mirror ? 130 : 60), pose: "crossed" }, { t: born + 450 }, { t: born + 650, pose: "two" }, { t: 6300 }, { t: 6800, tip: gone });
       } else {
         carrier.push({ t: 4350, tip: [touch[0] + (mirror ? 0.06 : 0), touch[1] + 0.02], roll: mirror ? -8 : 0 }, { t: 4700, roll, pitch }, { t: 5250 });
         if (plan.release === "uncross") carrier.push({ t: 5500, pose: "crossed" }, { t: 5950 }, { t: 6200, pose: "two" }, { t: 6350 });

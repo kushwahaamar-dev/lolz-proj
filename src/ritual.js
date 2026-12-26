@@ -39,11 +39,14 @@ const SETTLE = 110; // Purple glides to the hand with this time constant
 
 /**
  * Where the join starts and ends, as the gap between index and middle fingertips (window) or between the two hands'
- * fingertips (mirror), in hand sizes. In window, 35 real V signs measured 0.42 to 0.93 and 35 real closed two-finger
- * hands 0.16 to 0.29, so `near` has to sit above 0.29 or one person in two could not close it.
- * @type {Record<View, { far: number; near: number }>}
+ * fingertips (mirror), in hand sizes. In window, 87 real V signs measured 0.42 to 1.13 and 87 real closed two-finger
+ * hands 0.11 to 0.39, one in twenty of them above 0.3. So `near` counts as closed for everybody, and after a wide V a
+ * little over half of that V does too, up to `loose`.
+ * @type {Record<View, { far: number; near: number; loose: number }>}
  */
-export const REACH = { mirror: { far: 3, near: 0.5 }, window: { far: 0.6, near: 0.3 } };
+export const REACH = { mirror: { far: 3, near: 0.5, loose: 0.5 }, window: { far: 0.6, near: 0.3, loose: 0.4 } };
+/** Fingers that have closed count as closed until they are this much further apart than closing took, in hand sizes. */
+const SLACK = 0.08;
 /** Gaps between the two hands, in hand sizes: from `meeting` on the camera may see them as one, within `touching` it may misread their fingers. */
 const CLOSE = { meeting: 1.2, touching: 0.8 };
 
@@ -146,6 +149,11 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
   /** @param {Call | null} c @returns {Force | null} */
   const forceOf = (c) => (c ? { x: c.x, y: c.y, r: c.size * 0.5 * (0.45 + 0.55 * smooth(c.power)), power: c.power, born: c.born } : null);
 
+  /** The gap between the two fingers at which this person's V counts as closed, in hand sizes. */
+  const closed = () => Math.min(Math.max(peakGap * 0.55, reach.near), reach.loose);
+  /** @param {Hand} h */
+  const fingerGap = (h) => dist(h.index, h.middle) / (h.size || 1);
+
   /** Drops everything that is being built, quietly. */
   function collapse() {
     blue = null; red = null; purple = null; joined = 0; impactAt = -1; needApart = true; resetHold(); peakGap = 0;
@@ -197,14 +205,16 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
         let target = 0;
         if (asOne && blue && red && blue.power === 1 && red.power === 1) target = 1;
         else if (blue && red && blue.on && red.on && left && right) {
-          let d, far = reach.far;
+          let d, far = reach.far, near = reach.near;
           if (view === "mirror") d = dist(left.tip, right.tip) / ((left.size + right.size) / 2 || 1);
           else {
-            d = dist(right.index, right.middle) / (right.size || 1);
-            peakGap = Math.max(peakGap - dt * 0.00012, d, 0.4);
+            d = fingerGap(right);
+            // how wide the V was, forgotten slowly, but not while it is closing
+            peakGap = Math.max(joined > 0.25 ? peakGap : peakGap - dt * 0.00012, d, 0.4);
             far = Math.min(peakGap, 0.8);
+            near = closed();
           }
-          target = clamp01((far - d) / (far - reach.near));
+          target = clamp01((far - d) / (far - near));
           if (needApart) { if (target < 0.5) needApart = false; else target = Math.min(target, 0.97); }
           if (Math.min(blue.power, red.power) < 1) target = Math.min(target, 0.97);
         } else if (!right) peakGap = 0;
@@ -272,7 +282,8 @@ export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 /
     purpleTarget = { x: hand.tip.x, y: hand.tip.y };
     // a frame the camera missed changes nothing and counts for nothing
     if (hand.unseen > 0) return;
-    const pose = hand.pose;
+    // the pose reader goes by the knuckles, and on narrow ones it can call closed fingers a V. They closed, so they are together
+    const pose = hand.pose === "vee" && view === "window" && !armed && fingerGap(hand) < closed() + SLACK ? "two" : hand.pose;
 
     if (pose === "two") {
       if (prev !== "two" && prev !== "crossed" && !armed) { heldFor = 0; eligible = false; }
