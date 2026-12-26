@@ -67,7 +67,8 @@ export function createRitual(view) {
   /** @type {Call | null} */ let blue = null;
   /** @type {Call | null} */ let red = null;
   let joined = 0;
-  let needApart = false;
+  // the V has to be seen open before it can close: a hand that is raised already closed, or left closed after a release, does nothing
+  let needApart = view === "window";
   let impactAt = -1;
   let peakGap = 0;
   /** @type {Force | null} */ let purple = null;
@@ -198,6 +199,7 @@ export function createRitual(view) {
         purple.y += (purpleTarget.y - purple.y) * k;
       }
 
+      const reopen = needApart && !purple && !!blue && !!red && blue.on && red.on;
       const ready = !!purple && armed;
       const releasable = !!purple && eligible;
       const preview = purple && carrier ? course(purple, carrier, frozen ?? aim, 0.5) : null;
@@ -209,7 +211,7 @@ export function createRitual(view) {
       return {
         t, view, phase, hands,
         blue: forceOf(blue), red: forceOf(red), purple: purple ? { ...purple } : null,
-        joined, aim: preview ? { ...preview.to } : null, ready, releasable,
+        joined, reopen, aim: preview ? { ...preview.to } : null, ready, releasable,
         shot: shot ? { from: shot.from, to: shot.to, born: shot.born, lasts: shot.lasts, goes: shot.goes } : null,
         happened,
       };

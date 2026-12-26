@@ -29,17 +29,18 @@ export function hintFor(scene, sinceLost) {
   const { view, phase, hands } = scene;
   const mirror = view === "mirror";
   if (phase === "released" || phase === "healing") return "";
-  if (sinceLost < 2200 && phase === "looking") return "I lost your hand. Raise it again and start over.";
+  if (sinceLost < 2200 && phase === "looking") return "Hand lost. Raise it again and start over.";
   if (phase === "holding") {
     if (scene.ready) return "Now uncross your fingers.";
     if (!scene.releasable) return "Hold still. Purple is forming.";
     return mirror ? "Point it where you want. Open your hand to let go." : "Point at the room. Open your hand to let go.";
   }
-  if (phase === "joining") {
+  if (phase === "joining" || phase === "calling") {
+    if (scene.reopen) return mirror ? "Move your hands apart, then touch again." : "Open the V wide, then close it.";
     if (scene.joined >= 1) return ""; // the touch itself: the picture is drawing, nothing to tell
+    if (scene.joined < 0.5) return mirror ? "Bring your fingertips together." : "Slowly close the V.";
     return mirror ? "Touch your fingertips together." : "Close the V all the way.";
   }
-  if (phase === "calling") return mirror ? "Bring your fingertips together." : "Slowly close the V.";
   // looking
   if (hands.length === 0) return mirror ? "Raise both hands with two fingers up." : "Hold up one hand and make a V sign.";
   for (const h of hands) {

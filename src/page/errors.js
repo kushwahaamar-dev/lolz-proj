@@ -11,8 +11,12 @@
 /** @param {unknown} err @returns {string} */
 const nameOf = (err) => (err && typeof err === "object" && "name" in err ? String(err.name) : "");
 
-/** What went wrong when the camera was asked for. @param {unknown} err @param {"mirror" | "window"} view @returns {Problem} */
-export function cameraProblem(err, view) {
+/**
+ * What went wrong when the camera was asked for.
+ * @param {unknown} err @param {"mirror" | "window"} view @param {boolean} [secure] false when the page was not opened over https
+ * @returns {Problem}
+ */
+export function cameraProblem(err, view, secure = true) {
   const name = nameOf(err);
   if (name === "NotAllowedError" || name === "PermissionDeniedError") {
     return { title: "The camera is blocked.", text: "Your browser did not let this page use the camera. Allow it from the lock icon next to the address, then try again. Nothing was recorded.", actions: ["again", "back"] };
@@ -26,10 +30,10 @@ export function cameraProblem(err, view) {
   if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
     return { title: "The camera is busy.", text: "Another app or tab is using it. Close that one and try again.", actions: ["again", "back"] };
   }
-  if (name === "SecurityError" || name === "TypeError") {
+  if (!secure) {
     return { title: "The camera needs a secure address.", text: "Browsers only give cameras to pages opened with https. Open this page from its https address.", actions: ["back"] };
   }
-  return { title: "The camera did not start.", text: "The browser gave an error I do not know. Try again, or try another browser.", actions: ["again", "back"] };
+  return { title: "The camera did not start.", text: "The browser gave an error this page does not know. Try again, or try another browser.", actions: ["again", "back"] };
 }
 
 /** @type {Problem} */
@@ -39,4 +43,4 @@ export const downloadFailed = { title: "The hand tracking did not load.", text: 
 /** @type {Problem} */
 export const cameraLost = { title: "The camera stopped.", text: "It was unplugged, or another app took it. Plug it back in, or close the other app, then try again.", actions: ["again", "back"] };
 /** @type {Problem} */
-export const trackerFailed = { title: "The hand tracking stopped.", text: "It hit an error and I cannot read your hands. Try again. If it keeps happening, try another browser.", actions: ["again", "back"] };
+export const trackerFailed = { title: "The hand tracking stopped.", text: "It hit an error and the page cannot read your hands. Try again. If it keeps happening, try another browser.", actions: ["again", "back"] };

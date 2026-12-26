@@ -61,7 +61,7 @@ test("never more than three flashing events in any second, at any step rate", ()
 test("a second release too soon after the first does not flash; a later one does", () => {
   const look = createLook();
   /** @type {import("../src/types").Scene} */
-  const base = { t: 0, view: "mirror", phase: "released", shot: null, hands: [], blue: null, red: null, purple: null, joined: 0, aim: null, ready: false, releasable: false, happened: [] };
+  const base = { t: 0, view: "mirror", phase: "released", shot: null, hands: [], blue: null, red: null, purple: null, joined: 0, aim: null, ready: false, releasable: false, reopen: false, happened: [] };
   const shot = (/** @type {number} */ born) => ({ from: { x: 1, y: 0.5, r: 0.125 }, to: { x: 3, y: 0.5, r: 0.1 }, born, lasts: 800, goes: /** @type {const} */ ("aside") });
   let starts = 0, prev = 0;
   for (let t = 0; t < 2000; t += 4) {

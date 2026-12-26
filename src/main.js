@@ -73,7 +73,10 @@ const session = createSession(live, say, {
 
 /** @type {View} */
 let view = "mirror";
-let starting = false, cancelled = false;
+/** Counts the tries to start. Cancel counts too, so whatever an older try still has coming is ignored. */
+let attempt = 0, inFlight = 0;
+/** @type {(() => void) | null} */
+let release = null;
 /**
  * @type {null | { stream: MediaStream; video: HTMLVideoElement; tracker: Tracker; stage: Stage; sound: Sound; take: Take; raf: number; running: boolean; stopGestureListener: () => void }}
  */
@@ -103,15 +106,25 @@ const wait = (v) => Promise.resolve(v);
 
 /** @param {View} which */
 async function start(which) {
-  if (starting) return;
-  starting = true; cancelled = false; view = which;
+  if (inFlight) return;
+  const mine = inFlight = ++attempt;
+  view = which;
+  const stale = () => mine !== attempt;
+  let settled = false;
   /** @type {MediaStream | null} */ let stream = null;
   // sound has to start inside the click; the parts are ready by now when the pointer was over the button first
   /** @type {Sound | null} */
   let earlySound = null;
   if (warm) { earlySound = warm.createSound(); earlySound.set(soundBox.checked); void wait(earlySound.start()); }
   /** @param {import("./page/errors.js").Problem | null} p */
-  const fail = (p) => { stream?.getTracks().forEach((t) => t.stop()); earlySound?.stop(); setLoading(false); starting = false; if (p) session.problem(p); };
+  const fail = (p) => {
+    settled = true; release?.();
+    if (stale()) return;
+    setLoading(false);
+    if (p) session.problem(p);
+  };
+  // Cancel stops the camera and the sound at once, even while the browser's own prompt is still open
+  release = () => { stream?.getTracks().forEach((t) => t.stop()); earlySound?.stop(); release = null; };
   try {
     setLoading(true, "Waiting for the camera. Your browser will ask first.", 0);
     if (!hasWebGL2()) return fail(noWebGL);
@@ -120,22 +133,25 @@ async function start(which) {
       stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: which === "window" ? { ideal: "environment" } : "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
       });
-    } catch (err) { return fail(cameraProblem(err, which)); }
-    if (cancelled) return fail(null);
+    } catch (err) { return fail(cameraProblem(err, which, isSecureContext && !!navigator.mediaDevices)); }
+    if (stale()) return fail(null);
     const video = document.createElement("video");
     video.muted = true; video.playsInline = true; video.srcObject = stream;
     await video.play().catch(() => {});
+    if (stale()) return fail(null);
 
     setLoading(true, "Loading hand tracking", 0);
     warmUp();
     const parts = /** @type {Parts} */ (await warming);
+    if (stale()) return fail(null);
     /** @type {Tracker} */
     const tracker = wantsDemo() ? demoTracker(which) : parts.createTracker(which);
     try {
-      await tracker.load((f, stage) => setLoading(true, stage === "warm-up" ? "Getting the hand model ready" : `Loading hand tracking, ${Math.round(f * 100)} percent`, f));
+      await tracker.load((f, stage) => !settled && !stale() && setLoading(true, stage === "warm-up" ? "Getting the hand model ready" : `Loading hand tracking, ${Math.round(f * 100)} percent`, f));
     } catch (err) { console.error(err); tracker.close(); return fail(downloadFailed); }
-    if (cancelled) { tracker.close(); return fail(null); }
+    if (stale()) { tracker.close(); return fail(null); }
 
+    settled = true;
     session.start(reduced);
     session.setSwitches(soundBox.checked, flashBox.checked);
     /** @type {Stage} */
@@ -150,6 +166,7 @@ async function start(which) {
     if (!earlySound) onGesture();
     live.addEventListener("pointerdown", onGesture, { once: true });
     run = { stream, video, tracker, stage, sound, take, raf: 0, running: true, stopGestureListener: () => live.removeEventListener("pointerdown", onGesture) };
+    release = null;
     stream.getVideoTracks()[0].addEventListener("ended", () => { if (run) { stopRun(); session.stop(); showFront(); session.problem(cameraLost); } });
     loop(run, which);
     setLoading(false);
@@ -161,9 +178,12 @@ async function start(which) {
     console.error(err);
     fail(trackerFailed);
   } finally {
-    starting = false;
+    if (inFlight === mine) inFlight = 0;
   }
 }
+
+/** A camera picture that does not change for this long, in ms, is no longer evidence of anything. */
+const FROZEN = 500;
 
 /** A frame gap longer than this, in ms, is a stall of the page and not the person's doing. */
 const STALL = 300;
@@ -174,6 +194,7 @@ function loop(r, which) {
   let current = /** @type {Hand[]} */ ([]);
   let busy = false, errors = 0, last = 0, skipped = 0;
   let recording = false, released = false, landedAt = 0;
+  let pictureAt = performance.now(), pictureTime = -1;
   const ro = new ResizeObserver(() => r.stage.resize());
   ro.observe(session.canvas);
 
@@ -181,7 +202,7 @@ function loop(r, which) {
     if (document.hidden) return;
     hands = createHands(which); ritual = createRitual(which); current = []; r.stage.reset?.();
     if (recording) { r.take.drop(); recording = false; }
-    session.notice("Welcome back. Raise your hands to start again.");
+    session.notice(which === "window" ? "Welcome back. Raise your hand to start again." : "Welcome back. Raise your hands to start again.");
   };
   document.addEventListener("visibilitychange", onVisible);
   r.stopGestureListener = ((prev) => () => { prev(); ro.disconnect(); document.removeEventListener("visibilitychange", onVisible); })(r.stopGestureListener);
@@ -195,6 +216,10 @@ function loop(r, which) {
     if (last && raw - last > STALL) skipped += raw - last - STALL / 3;
     last = raw;
     const now = raw - skipped;
+    // A camera that stops delivering pictures (a phone call, a muted track) keeps its last picture on the video. That is no
+    // evidence the hands are still there: after half a second the hands count as lost.
+    if (r.video.currentTime !== pictureTime) { pictureTime = r.video.currentTime; pictureAt = raw; }
+    else if (raw - pictureAt > FROZEN && current.length) current = hands.update(null, now);
     if (!busy) {
       busy = true;
       Promise.resolve().then(() => r.tracker.detect(r.video, now)).then((det) => {
@@ -248,4 +273,4 @@ function leave() {
 }
 
 $("start").addEventListener("submit", (e) => { e.preventDefault(); void start(chosenView()); });
-$("cancel").addEventListener("click", () => { cancelled = true; setLoading(false); });
+$("cancel").addEventListener("click", () => { attempt++; inFlight = 0; release?.(); setLoading(false); });

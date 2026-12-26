@@ -26417,3 +26417,8 @@ END LICENSE FROM lib/dictBuilder/divsufsort.c
 END LICENSE_DIVSUFSORT
 
 =================
+
+---
+Local change (Hollow Purple): in vision_bundle.mjs the usage logger of MediaPipe Tasks (class kh, which posts to
+odml.pa.googleapis.com) no longer starts its 60 second timer, and its flush() drops the queue and returns without
+sending anything. Nothing else in the file is changed. test/vendor.test.js fails if the patch is missing.

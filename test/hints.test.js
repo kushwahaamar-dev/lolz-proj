@@ -46,7 +46,7 @@ test("a good take is told what to do next, one thing at a time", () => {
 });
 
 test("a lost hand says so", () => {
-  assert.ok(hintsOf("mirror", "lost-long").some((h) => /I lost your hand/.test(h)));
+  assert.ok(hintsOf("mirror", "lost-long").some((h) => /Hand lost/.test(h)));
 });
 
 test("the one-hand view asks for a V", () => {
