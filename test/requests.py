@@ -23,11 +23,11 @@ try:
         pg.click("#go")
         pg.wait_for_selector("#desk[hidden]", state="attached", timeout=60000)
         pg.wait_for_timeout(4000)
-        pg.click("text=Leave")
+        pg.click(".chip.leave")
         pg.wait_for_timeout(3000)
         for _ in range(2):
             pg.click("#go"); pg.wait_for_selector("#desk[hidden]", state="attached", timeout=60000)
-            pg.wait_for_timeout(2500); pg.click("text=Leave"); pg.wait_for_timeout(2000)
+            pg.wait_for_timeout(2500); pg.click(".chip.leave"); pg.wait_for_timeout(2000)
         b.close()
 finally:
     srv.terminate()
