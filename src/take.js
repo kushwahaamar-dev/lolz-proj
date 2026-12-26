@@ -66,7 +66,6 @@ export function createTake(canvas, sound) {
 
   return {
     /** False where this browser cannot record a canvas: the page then offers no Save. */
-    supported: !!type,
 
     /** Starts a take. One that was still running is thrown away. */
     begin() {

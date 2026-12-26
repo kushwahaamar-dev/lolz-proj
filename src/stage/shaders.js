@@ -42,18 +42,24 @@ uniform vec4 uA;      // capsule start xy, end zw
 uniform vec2 uCap;    // radius, largest radius that counts for the healing front
 uniform vec2 uLand;   // time of landing (seconds, hole clock), healing seconds
 out vec4 o;
-float seg(vec2 p, vec2 a, vec2 b) {
+float seg(vec2 p, vec2 a, vec2 b, out float h) {
   vec2 pa = p - a, ba = b - a;
-  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+  h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
   return length(pa - ba * h);
 }
 void main() {
   vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uView;
-  float d = seg(p, uA.xy, uA.zw);
+  float h;
+  float d = seg(p, uA.xy, uA.zw, h);
+  // a trench is full width at the ball and narrows to just over half behind it; a ball is round
+  bool trench = dot(uA.zw - uA.xy, uA.zw - uA.xy) > 1e-5;
+  float rad = trench ? uCap.x * mix(0.55, 1.0, h) : uCap.x;
   float tear = texture(uNoise, vec3(p * 5.0, 0.3)).r - 0.5;
   d += tear * 0.16 * min(uCap.x, 0.3);
-  if (d >= uCap.x) discard;
-  float depth = clamp(1.0 - d / min(uCap.x, uCap.y), 0.0, 1.0);
+  // the front end is ragged
+  if (trench) d += (texture(uNoise, vec3(p * 13.0, 0.7)).g - 0.35) * 0.32 * uCap.x * smoothstep(0.8, 1.0, h);
+  if (d >= rad) discard;
+  float depth = clamp(1.0 - d / min(rad, uCap.y), 0.0, 1.0);
   o = vec4(uLand.x + depth * uLand.y * 0.86, 0.0, 0.0, 1.0);
 }`;
 
@@ -66,6 +72,7 @@ uniform vec4 uShock;                // x, y, seconds since, strength
 uniform vec4 uAim;                  // x, y, radius, level
 uniform float uHoleT;               // hole clock now
 uniform float uHoleOn;
+uniform float uDim;
 uniform float uFlash;
 uniform vec2 uFlashAt;
 uniform float uCalm;
@@ -120,12 +127,13 @@ vec4 blueBall(vec2 l, float pw, vec2 toward, float stretch) {
     float f2 = nR(vec3(u * 0.25 + 0.3, rr * 2.3 - uT * 0.3, z * 0.9 + 1.7));
     float fil = pow(clamp(1.0 - abs(f * 2.0 - 1.0) * 1.25, 0.0, 1.0), 4.0) + 0.6 * pow(clamp(1.0 - abs(g2 * 2.0 - 1.0) * 1.4, 0.0, 1.0), 5.0);
     float shell = smoothstep(1.0, 0.7, rr);
-    float skin = exp(-pow((rr - 0.9) / 0.07, 2.0));
-    float dens = shell * (0.22 + 2.6 * fil * (0.35 + f2)) + skin * 0.8;
+    float skin = 0.35 * exp(-pow((rr - 0.86) / 0.2, 2.0));
+    float arms = pow(0.5 + 0.5 * cos(4.0 * (ang + 2.4 * log(rr + 0.04)) + uT * 1.9), 7.0) * smoothstep(1.0, 0.55, rr) * smoothstep(0.03, 0.2, rr);
+    float dens = shell * (0.22 + 2.6 * fil * (0.35 + f2) + 2.2 * arms) + skin * 0.8;
     float hot = exp(-rr * rr * 14.0);
     vec3 c = mix(vec3(0.002, 0.03, 0.4), vec3(0.02, 0.25, 1.2), smoothstep(0.95, 0.3, rr)) * (0.4 + 0.8 * f2);
-    c += fil * vec3(0.3, 1.1, 2.8);
-    c += skin * vec3(0.15, 0.7, 2.0);
+    c += fil * vec3(0.3, 1.1, 2.8) + arms * vec3(0.45, 1.3, 3.0);
+    c += skin * vec3(0.1, 0.45, 1.4);
     c += hot * vec3(0.9, 1.8, 2.8) * 3.5;
     acc += tr * c * dens * dz * 1.5;
     tr *= exp(-dens * dz * 3.4);
@@ -162,7 +170,7 @@ vec4 redBall(vec2 l, float pw, vec2 toward, float stretch) {
     vec3 c = mix(vec3(0.7, 0.03, 0.02), vec3(1.9, 0.34, 0.08), smoothstep(0.9, 0.2, rr)) * (0.55 + 0.9 * n);
     c += tongues * vec3(1.6, 0.5, 0.15);
     c += shells * vec3(1.6, 0.5, 0.25);
-    c += core * vec3(3.2, 2.6, 2.2) * 2.8;
+    c += core * vec3(3.2, 2.6, 2.2) * 4.6;
     acc += tr * c * dens * dz * 3.0;
     tr *= exp(-dens * dz * 2.4);
   }
@@ -174,6 +182,7 @@ void main() {
   float pxl = px();
   float calm = uCalm;
   vec2 dQ = vec2(0.0);
+  float jn = smoothstep(0.15, 1.0, uJoin);
   float lightB = 0.0, lightR = 0.0;
   vec3 add = vec3(0.0);
 
@@ -184,7 +193,7 @@ void main() {
     vec2 d = p - uBlue.xy; float R = uBlue.z; float r = length(d) + 1e-4; float x = r / R;
     xB = x; dB = r;
     float pw = uBlue.w;
-    float m = 1.25 * R * pw * x / (1.0 + x * x) * exp(-x * 0.12);
+    float m = (1.9 + 1.4 * jn) * R * pw * x / (1.0 + x * x) * exp(-x * 0.1);
     float ang = pw * 1.5 * exp(-pow(x / 1.9, 2.0));
     vec2 f = rot(ang) * (d + d / r * m);
     dQ += uBlue.xy + f - p;
@@ -196,7 +205,7 @@ void main() {
     vec2 d = p - uRed.xy; float R = uRed.z; float r = length(d) + 1e-4; float x = r / R;
     xR = x;
     float pw = uRed.w;
-    float m = -1.1 * R * pw * x / (1.0 + x * x * 0.8) * exp(-x * 0.1);
+    float m = -(1.1 + 0.9 * jn) * R * pw * x / (1.0 + x * x * 0.8) * exp(-x * 0.1);
     float rings = 0.0;
     for (int k = 0; k < 3; k++) {
       float ph = fract(uT * (0.95 - 0.5 * calm) + float(k) / 3.0);
@@ -204,7 +213,7 @@ void main() {
       float w = 0.3 * R * (1.0 + 1.5 * ph);
       rings += (1.0 - ph) * (1.0 - ph) * exp(-pow((r - rr) / w, 2.0));
     }
-    m -= 0.6 * R * pw * rings;
+    m -= 1.1 * R * pw * rings;
     dQ += d / r * m;
     if (uBlue.w > 0.0) toBlue = normalize(uBlue.xy - uRed.xy + 1e-5);
   }
@@ -253,7 +262,17 @@ void main() {
     N = normalize(vec3(-lx * 5.0, -ly * 5.0, 1.0));
   }
 
-  vec3 lit = base * 0.74;
+  vec3 lit = base * uDim;
+  // Blue is a sink: a dark ring just outside it. Red sends thin white rings outward.
+  if (uBlue.w > 0.0) lit *= 1.0 - 0.42 * uBlue.w * exp(-pow((xB - 1.3) / 0.35, 2.0));
+  if (uRed.w > 0.0) {
+    float Rr = uRed.z, rr0 = length(p - uRed.xy);
+    for (int k = 0; k < 3; k++) {
+      float ph = fract(uT * (0.95 - 0.5 * calm) + float(k) / 3.0);
+      float ringR = Rr * (1.0 + 6.5 * ph), w = (0.03 + 0.05 * ph) * Rr + 1.2 * pxl;
+      add += vec3(1.5, 1.3, 1.25) * exp(-pow((rr0 - ringR) / w, 2.0)) * (1.0 - ph) * (1.0 - ph) * uRed.w * 0.9;
+    }
+  }
   if (uBlue.w > 0.0) {
     vec2 d = uBlue.xy - p; float R = uBlue.z; float dist = length(d);
     vec3 L = normalize(vec3(d, R * 1.3));
@@ -372,7 +391,7 @@ void main() {
     float fw = max(fwidth(f), 1e-5);
     float dist = f / fw;
     voidness = smoothstep(-0.7, 0.7, dist) * step(0.0001, tHeal);
-    float line = exp(-pow(dist / 1.5, 2.0));
+    float line = exp(-pow(dist / 2.2, 2.0));
     float span = clamp(0.03 * fwidth(tHeal) / pxl, 0.012, 0.22);
     line *= step(abs(f), span * 2.5);
     float scorch = exp(-max(f, 0.0) / span) * smoothstep(-1.0, 1.0, dist);
@@ -381,19 +400,28 @@ void main() {
     float on = step(0.0001, tHeal);
     add *= mix(1.0 - voidness, 1.0, smoothstep(2.2, 1.3, rP / Rp));
     add += on * (line * vec3(1.9, 1.45, 2.8) * 2.2 + glowOut * VIOLET * 0.22 + scorch * vec3(0.5, 0.15, 0.9) * 0.12 + ember * vec3(1.6, 0.9, 2.4) * 1.5);
-    col *= 1.0 - voidness;
+    // what is left is not flat black: the room's far side, blurred, dark, and drifting
+    vec3 far = vec3(0.0);
+    if (voidness > 0.001) {
+      vec2 q = p * 0.94 + vec2(0.03, 0.02) + 0.02 * vec2(sin(uT * 0.23), cos(uT * 0.19));
+      float bl = 0.04;
+      vec3 f4 = (pic(q + vec2(bl, 0.0)) + pic(q - vec2(bl, 0.0)) + pic(q + vec2(0.0, bl)) + pic(q - vec2(0.0, bl)) + pic(q)) * 0.2;
+      far = mix(vec3(luma(f4)), f4, 0.4) * vec3(0.75, 0.62, 1.1) * 0.075;
+      far *= mix(0.2, 1.0, smoothstep(2.0, 18.0, dist));
+    }
+    col = mix(col, far, voidness);
     edgeMask = min(edgeMask, 1.0 - 0.96 * voidness);
   }
 
   // the orbs, on top of whatever is left of the room
   if (uBlue.w > 0.0 && xB < 1.0) {
     vec2 l = (p - uBlue.xy) / uBlue.z;
-    vec4 v = blueBall(l, uBlue.w, toRed, 0.28 * uJoin);
+    vec4 v = blueBall(l, uBlue.w, toRed, 0.36 * jn);
     col = col * (1.0 - v.a) + v.rgb;
   }
   if (uRed.w > 0.0 && xR < 1.0) {
     vec2 l = (p - uRed.xy) / uRed.z;
-    vec4 v = redBall(l, uRed.w, toBlue, 0.28 * uJoin);
+    vec4 v = redBall(l, uRed.w, toBlue, 0.36 * jn);
     col = col * (1.0 - v.a) + v.rgb;
   }
   // heat around each
@@ -469,6 +497,7 @@ uniform float uKey;          // 0 or 1
 uniform vec2 uImpact;
 uniform float uImpactAge;
 uniform float uBoil;         // 0, 1, 2: which of the three drawings
+uniform float uDark;         // the screen goes a little darker just before the meeting
 uniform vec2 uHand;          // size of a hand in view units, sets how thick the lines are
 out vec4 o;
 
@@ -559,6 +588,7 @@ void main() {
     vec3 k = keyDrawing(p);
     col = k;
   }
+  col *= 1.0 - uDark;
   vec2 c = vUv - 0.5;
   col *= 1.0 - 0.34 * smoothstep(0.25, 0.85, dot(c, c) * 2.0);
   vec3 outc = srgb(tone(col));

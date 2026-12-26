@@ -55,7 +55,7 @@ export function createLook() {
   let impactAt = -1e9, impactX = 0, impactY = 0;
   let seenShot = -1e9, flashAt = -1e9, keyAllowed = true, flashX = 0, flashY = 0;
   const starts = /** @type {number[]} */ ([]);
-  let lastT = -1e9, blueP = 0, redP = 0, lastJoined = 0;
+  let lastT = -1e9, blueP = 0, redP = 0, lastJoined = 0, dimP = 0.94;
   /** @type {number[] | null} */ let lastBlue = null;
   /** @type {number[] | null} */ let lastRed = null;
   let landShock = { t: -1e9, x: 0, y: 0 };
@@ -65,7 +65,7 @@ export function createLook() {
   /** @param {number} t */ const note = (t) => { starts.push(t); if (starts.length > 6) starts.shift(); };
 
   return {
-    reset() { impactAt = -1e9; seenShot = -1e9; flashAt = -1e9; starts.length = 0; lastT = -1e9; blueP = redP = 0; lastJoined = 0; lastBlue = lastRed = null; landShock = { t: -1e9, x: 0, y: 0 }; },
+    reset() { impactAt = -1e9; seenShot = -1e9; flashAt = -1e9; starts.length = 0; lastT = -1e9; blueP = redP = 0; lastJoined = 0; dimP = 0.94; lastBlue = lastRed = null; landShock = { t: -1e9, x: 0, y: 0 }; },
 
     /**
      * @param {Scene} s @param {boolean} flashes
@@ -108,6 +108,9 @@ export function createLook() {
       blueP = ease(blueP, b0?.power ?? 0);
       redP = ease(redP, r0?.power ?? 0);
 
+      // the picture is darkened while a force lights it, and comes back when nothing does
+      const lit = !!(s.blue || s.red || s.purple) || blueP > 0.05 || redP > 0.05;
+      dimP = dt === 0 ? (lit ? 0.74 : 0.94) : dimP + ((lit ? 0.74 : 0.94) - dimP) * (1 - Math.exp(-dt / (lit ? 200 : 500)));
       /** @type {number[] | null} */ let blue = null, red = null;
       const j = s.joined;
       let spiral = null;
@@ -145,7 +148,7 @@ export function createLook() {
       const aim = s.aim && s.purple && !s.shot ? [s.aim.x, s.aim.y, s.aim.r, s.releasable ? (s.ready ? 1 : 0.8) : 0.3] : null;
       return {
         t: (t / 1000) % 4096, tAbs: t / 1000,
-        blue, red, purple, spiral, joined: j,
+        blue, red, purple, spiral, joined: j, dim: dimP, dark: flashes && s.joined < 1 ? 0.15 * smooth((s.joined - 0.88) / 0.12) : 0,
         key, impactAge: impactAge / 1000, impact: [impactX, impactY],
         flash, flashAt: [flashX, flashY], shock, aim, cut, land: land / 1000,
         holes: !!s.shot,

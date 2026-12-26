@@ -27,7 +27,6 @@ export interface Take {
   drop(): void;
   forget(): void;
   save(): Promise<"shared" | "downloaded" | "cancelled" | "nothing">;
-  readonly supported: boolean;
   readonly last: { url: string } | null;
 }
 export interface Parts {

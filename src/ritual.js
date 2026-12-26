@@ -42,7 +42,7 @@ const SETTLE = 110; // Purple glides to the hand with this time constant
  * hands 0.16 to 0.29, so `near` has to sit above 0.29 or one person in two could not close it.
  * @type {Record<View, { far: number; near: number }>}
  */
-const REACH = { mirror: { far: 3, near: 0.5 }, window: { far: 0.6, near: 0.3 } };
+export const REACH = { mirror: { far: 3, near: 0.5 }, window: { far: 0.6, near: 0.3 } };
 
 const CALLS = new Set(["two", "vee"]);
 /** @param {{x:number;y:number}} a @param {{x:number;y:number}} b */ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -60,9 +60,10 @@ const CALLS = new Set(["two", "vee"]);
 
 /**
  * @param {View} view
+ * @param {() => { w: number; h: number }} [extent] the size of the view in units, the short side being 1
  * @returns {{ step(hands: Hand[], t: number): Scene }}
  */
-export function createRitual(view) {
+export function createRitual(view, extent = () => (view === "mirror" ? { w: 16 / 9, h: 1 } : { w: 1, h: 16 / 9 })) {
   const reach = REACH[view];
   /** @type {Call | null} */ let blue = null;
   /** @type {Call | null} */ let red = null;
@@ -128,7 +129,11 @@ export function createRitual(view) {
     if (view === "mirror" && a.z > -0.5) {
       return { goes: /** @type {const} */ ("aside"), to: { x: from.x + dir.x * far, y: from.y + dir.y * far, r: from.r * 0.9 }, lasts: 800 };
     }
-    return { goes: /** @type {const} */ ("away"), to: { x: hand.tip.x + a.x * 0.6, y: hand.tip.y + a.y * 0.6, r: 0.22 }, lasts: 700 };
+    // the ball opens in the middle of the picture, never on its edge
+    const { w, h } = extent();
+    const r = 0.22;
+    const keep = (/** @type {number} */ v, /** @type {number} */ size) => Math.min(Math.max(v, size * 0.2 + r * 0.5), size * 0.8 - r * 0.5);
+    return { goes: /** @type {const} */ ("away"), to: { x: keep(hand.tip.x + a.x * 0.6, w), y: keep(hand.tip.y + a.y * 0.6, h), r }, lasts: 700 };
   }
 
   return {

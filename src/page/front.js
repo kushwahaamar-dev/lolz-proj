@@ -16,6 +16,8 @@ const TAKES = /** @type {{ view: import("../types").View; which: string }[]} */ 
 const STILL = 5 * FPS;
 /** The page opens a moment before the fingertips touch, which is also where the poster in the CSS was drawn. */
 const OPENING = 90;
+/** Later takes start with the hands already coming up, so the sheet is never empty. */
+const START = 18;
 const HEAL = 3000;
 const CX = 16 / 18;
 /** The frame shows a window one unit wide, centred where the hands meet; this is how far it is zoomed in. @param {number} aspect */
@@ -40,9 +42,13 @@ export function createFront(dom) {
   let takeNo = -1, run = /** @type {Run} */ (buildRun("mirror", "uncross-aside")), cells = fill(run);
   let playing = !dom.still, raf = 0, origin = 0, held = 0, lastKey = "", burning = false;
 
+  /** The take is over once the hole has healed: no blank sheet between takes. */
+  let playUntil = 0;
   function nextTake() {
     takeNo = (takeNo + 1) % TAKES.length;
     run = buildRun(TAKES[takeNo].view, TAKES[takeNo].which);
+    const lastShot = run.scenes.findLastIndex((x) => x.shot);
+    playUntil = lastShot < 0 ? run.length : Math.min(run.length, lastShot + Math.round(0.3 * FPS));
     cells = fill(run);
     for (const c of dom.cuts) c.textContent = String(takeNo + 1);
   }
@@ -128,7 +134,10 @@ export function createFront(dom) {
     const zoom = zoomFor(fw / fh), px = fh * zoom, x0 = CX - fw / px / 2, y0 = CENTRE_Y - 0.5 / zoom;
     const to = (/** @type {{x:number;y:number;r:number}} */ d) => ({ x: (d.x - x0) * px + ox, y: (d.y - y0) * px + oy, r: d.r * px });
     const age = s.t - sh.born, k = ease(age / sh.lasts);
+    // the burn stays in the drawing frame and does not reach the words
+    const right = ox + fw, cap = fh * 0.9;
     const a = to(sh.from), b = to(sh.to);
+    for (const d of [a, b]) { d.x = Math.min(d.x, right - d.r * 0.2); d.r = Math.min(d.r, cap); }
     const head = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, r: a.r + (b.r - a.r) * k };
     const heal = ease((s.t - (sh.born + sh.lasts)) / HEAL);
     if (heal >= 1) { dom.sheet.style.clipPath = ""; return; }
@@ -146,7 +155,7 @@ export function createFront(dom) {
     if (!playing || burning) return;
     if (!origin) origin = now - (held / FPS) * 1000;
     held = ((now - origin) / 1000) * FPS;
-    if (held >= run.length) { nextTake(); origin = now; held = 0; lastKey = ""; }
+    if (held >= playUntil) { nextTake(); origin = now - (START / FPS) * 1000; held = START; lastKey = ""; }
     const n = Math.floor(held);
     if (n % 2 === 0 || n % 3 === 0 || Math.floor(held - 0.0001) !== n) draw(n);
   }

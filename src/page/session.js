@@ -52,11 +52,11 @@ export function createSession(root, say, on) {
   const againBtn = h("button", { type: "button", class: "big go-again" }, ["Again"]);
   const after = h("div", { class: "after", hidden: "" }, [h("div", { class: "row" }, [watchBtn, saveBtn, againBtn]), keep]);
 
-  const video = /** @type {HTMLVideoElement} */ (h("video", { controls: "", playsinline: "", loop: "", "aria-label": "Your take, played again" }));
+  // the player is made when it is wanted: a hidden video with controls makes some browsers log errors
   const closeBtn = h("button", { type: "button", class: "chip" }, ["Close"]);
-  const replay = h("div", { class: "replay", hidden: "" }, [video, closeBtn]);
+  const replay = h("div", { class: "replay", hidden: "" }, [closeBtn]);
 
-  const slip = h("div", { class: "slip", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "problem-title" });
+  const slip = h("div", { class: "slip", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "problem-title", "aria-describedby": "problem-text" });
   const problemBox = h("div", { class: "problem", hidden: "" }, [slip]);
   root.append(stagehost, traceCanvas, bar, hint, words, after, replay);
   document.body.append(problemBox);
@@ -82,12 +82,12 @@ export function createSession(root, say, on) {
   againBtn.onclick = () => on.again();
   closeBtn.onclick = () => closeReplay();
   root.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    if (!replay.hidden) closeReplay(); else if (problemBox.hidden) on.leave();
+    if (e.key === "Escape" && !replay.hidden) closeReplay();
   });
 
+  function hideReplay() { replay.hidden = true; replay.querySelector("video")?.remove(); }
   function closeReplay() {
-    replay.hidden = true; video.pause(); video.removeAttribute("src"); video.load();
+    hideReplay();
     saveBtn.focus();
   }
 
@@ -109,10 +109,10 @@ export function createSession(root, say, on) {
       trace = createTrace(traceCanvas, reduced);
       showSwitches(true, !reduced);
       shown = pending = ""; hint.hidden = true; hint.textContent = "";
-      words.replaceChildren(); after.hidden = true; problemBox.hidden = true; replay.hidden = true;
+      words.replaceChildren(); after.hidden = true; problemBox.hidden = true; hideReplay();
       leaveBtn.focus();
     },
-    stop() { trace.clear(); root.hidden = true; words.replaceChildren(); after.hidden = true; problemBox.hidden = true; replay.hidden = true; },
+    stop() { trace.clear(); root.hidden = true; words.replaceChildren(); after.hidden = true; problemBox.hidden = true; hideReplay(); },
     /** Set the two switches to the choices made on the front page. @param {boolean} s @param {boolean} f */
     setSwitches: showSwitches,
     /** @param {Scene} scene @param {number} now */
@@ -125,7 +125,7 @@ export function createSession(root, say, on) {
       if (want !== pending) { pending = want; since = now; }
       if (pending !== shown && (pending === "" || now - since >= HINT_HOLD)) {
         shown = pending; hint.textContent = shown; hint.hidden = shown === "";
-        if (shown) speak(shown);
+        if (shown) { speak(shown); hint.animate?.([{ opacity: 0 }, { opacity: 1 }], 120); }
       }
     },
     /** A message that is not about the scene, such as coming back to the tab. @param {string} text */
@@ -136,7 +136,13 @@ export function createSession(root, say, on) {
       if (on) { speak("Your take is ready. You can watch it again, save it, or go again."); }
     },
     /** @param {string} url */
-    play(url) { video.src = url; replay.hidden = false; void video.play().catch(() => {}); closeBtn.focus(); },
+    play(url) {
+      const video = /** @type {HTMLVideoElement} */ (h("video", { controls: "", playsinline: "", loop: "", "aria-label": "Your take, played again" }));
+      video.src = url;
+      replay.prepend(video); replay.hidden = false;
+      void video.play().catch(() => {});
+      closeBtn.focus();
+    },
     /** @param {Problem} p */
     problem(p) {
       back = /** @type {HTMLElement | null} */ (document.activeElement);
@@ -146,9 +152,8 @@ export function createSession(root, say, on) {
         b.onclick = () => { problemBox.hidden = true; if (a === "again") on.retry(); else if (a === "other") on.other(); else on.leave(); };
         return b;
       });
-      slip.replaceChildren(h("h2", { id: "problem-title" }, [p.title]), h("p", {}, [p.text]), h("div", { class: "row" }, buttons));
+      slip.replaceChildren(h("h2", { id: "problem-title" }, [p.title]), h("p", { id: "problem-text" }, [p.text]), h("div", { class: "row" }, buttons));
       problemBox.hidden = false;
-      speak(`${p.title} ${p.text}`);
       buttons[0].focus();
     },
     hasProblem() { return !problemBox.hidden; },

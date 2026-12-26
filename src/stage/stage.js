@@ -228,7 +228,7 @@ export function createStage(canvas) {
       sp.f("uJoin", f.joined);
       sp.v4("uShock", ...v4(f.shock));
       sp.v4("uAim", ...v4(f.aim));
-      sp.f("uHoleT", holeT); sp.f("uHoleOn", holeOn ? 1 : 0);
+      sp.f("uDim", f.dim); sp.f("uHoleT", holeT); sp.f("uHoleOn", holeOn ? 1 : 0);
       sp.f("uFlash", f.flash); sp.v2("uFlashAt", f.flashAt[0], f.flashAt[1]); sp.f("uCalm", flashes ? 0 : 1);
       sp.f("uImpactAge", f.impactAge); sp.v2("uImpact", f.impact[0], f.impact[1]);
       sp.i("uSteps", lv.steps); sp.i("uOct", lv.oct); sp.i("uTaps", lv.taps);
@@ -263,6 +263,7 @@ export function createStage(canvas) {
       cp.tex("uBloom", 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bloom[0].tex);
       cp.f("uBloomAmount", 0.16);
       cp.f("uKey", f.key); cp.v2("uImpact", f.impact[0], f.impact[1]); cp.f("uImpactAge", f.impactAge);
+      cp.f("uDark", f.dark);
       cp.f("uBoil", Math.floor(scene.t / 1000 * 12) % 3);
       cp.v2("uHand", f.spiral ? f.spiral[3] : 0.1, 0);
       fullscreen();

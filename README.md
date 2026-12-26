@@ -30,7 +30,7 @@ Useful addresses: `?still=1&step=98` shows one step of the front page drawing wi
 
 ## Check it
 
-    npm test          # engine, hints, and (when merged) stage and sound tests
+    npm test          # engine, hands, hints, stage, sound, take and the vendored-file checks
     npm run check     # tsc, strict, checkJs
 
 ## Fonts and references

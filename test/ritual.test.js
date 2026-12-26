@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { SCRIPTS, scriptedDetections, scriptedHands, perform } from "../src/script.js";
 import { createHands } from "../src/hands.js";
-import { createRitual, TIMES } from "../src/ritual.js";
+import { createRitual, TIMES, REACH } from "../src/ritual.js";
 import { play, playScript, when, without, scaled, first } from "./helpers.js";
 
 /** @typedef {import("../src/types").View} View */
@@ -325,4 +325,35 @@ test("scriptedHands, the front page's source, drives the ritual to the same end 
     const ref = playScript(view, which).events.map((e) => e.what);
     assert.deepEqual(got, ref);
   }
+});
+
+test("window: two fingers raised already closed do nothing until the V has been seen open", () => {
+  const source = perform("window", [{ side: "right", keys: [
+    { t: 0, pose: "two", tip: [0.5, 1.5], size: 0.3 }, { t: 800, tip: [0.5, 0.5] }, { t: 3500 },
+    { t: 4100, pose: "vee" }, { t: 5000 }, { t: 5600, pose: "two" }, { t: 7000 },
+  ] }]);
+  const { scenes, events } = play("window", source, { to: 7500 });
+  const closed = scenes.filter((s) => s.t > 1500 && s.t < 3400);
+  assert.ok(closed.every((s) => !s.purple && s.joined < 1), "closed from the start never joins");
+  assert.ok(closed.some((s) => s.reopen), "and the page is told to ask for the V to open");
+  assert.ok(scenes.some((s) => s.t > 4500 && s.t < 5000 && !s.reopen));
+  assert.equal(when(events, "purple") === undefined, false, "closing the V after it was seen open still works");
+  assert.ok((when(events, "purple") ?? 0) > 5600);
+});
+
+test("a second try with the fingers already together asks for the V to open instead of staying silent", () => {
+  const first = playScript("window", "open-away").scenes;
+  assert.ok(first.some((s) => s.shot));
+  const source = perform("window", [{ side: "right", keys: [
+    { t: 0, pose: "vee", tip: [0.5, 1.5], size: 0.3 }, { t: 900, tip: [0.5, 0.5] }, { t: 2000 }, { t: 2500, pose: "two" }, { t: 3200 },
+    { t: 3500, pose: "open" }, { t: 4000 }, { t: 4300, tip: [0.5, 1.5] }, { t: 5200 },
+    { t: 5800, pose: "two", tip: [0.5, 0.5] }, { t: 8000 },
+  ] }]);
+  const { scenes } = play("window", source, { to: 8500 });
+  const late = scenes.filter((s) => s.t > 6600);
+  assert.ok(late.some((s) => s.reopen) && late.every((s) => !s.purple));
+});
+
+test("window: the join closes above the widest gap a real closed two-finger hand measured (0.29 hand sizes)", () => {
+  assert.ok(REACH.window.near > 0.29 && REACH.window.near < 0.42);
 });

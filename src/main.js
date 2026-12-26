@@ -190,7 +190,8 @@ const STALL = 300;
 
 /** @param {NonNullable<typeof run>} r @param {View} which */
 function loop(r, which) {
-  let hands = createHands(which), ritual = createRitual(which);
+  const extent = () => { const c = session.canvas; const k = Math.min(c.clientWidth, c.clientHeight) || 1; return { w: c.clientWidth / k, h: c.clientHeight / k }; };
+  let hands = createHands(which), ritual = createRitual(which, extent);
   let current = /** @type {Hand[]} */ ([]);
   let busy = false, errors = 0, last = 0, skipped = 0;
   let recording = false, released = false, landedAt = 0;
@@ -200,7 +201,7 @@ function loop(r, which) {
 
   const onVisible = () => {
     if (document.hidden) return;
-    hands = createHands(which); ritual = createRitual(which); current = []; r.stage.reset?.();
+    hands = createHands(which); ritual = createRitual(which, extent); current = []; r.stage.reset?.();
     if (recording) { r.take.drop(); recording = false; }
     session.notice(which === "window" ? "Welcome back. Raise your hand to start again." : "Welcome back. Raise your hands to start again.");
   };
