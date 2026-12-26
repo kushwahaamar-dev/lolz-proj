@@ -32,6 +32,9 @@ Useful addresses: `?still=1&step=98` shows one step of the front page drawing wi
 
     npm test          # engine, hands, hints, stage, sound, take and the vendored-file checks
     npm run check     # tsc, strict, checkJs
+    python3 test/requests.py some-room-video.y4m   # real hand model, fake camera: no request may leave for another host
+
+The MediaPipe bundle in `vendor/` is patched so it no longer posts usage numbers to Google; `vendor/mediapipe/NOTICE` says how. `test/vendor.test.js` fails if the patch is lost, and `test/requests.py` watches the network while sessions start and end.
 
 ## Fonts and references
 
