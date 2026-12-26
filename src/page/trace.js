@@ -130,7 +130,7 @@ export function createTrace(canvas, still) {
           outline(p, size, whole, wid * 0.8);
           ctx.globalAlpha = a * 0.6;
           ctx.drawImage(layer, 0, 0, bw, bh, bx, by, bw, bh);
-          for (const group of groups) {
+          for (const group of scene.purple ? [] : groups) {
             g.clearRect(0, 0, layer.width, layer.height);
             outline(p, size, group, wid);
             g.globalCompositeOperation = "source-in"; g.fillStyle = group.colour; g.fillRect(0, 0, layer.width, layer.height); g.globalCompositeOperation = "source-over";

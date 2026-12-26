@@ -150,6 +150,7 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
   .words > .start > .fine { order: 4; }
   .words > .start > .switches { order: 5; }
   .words > .notice { order: 6; }
+  .tag b { display: none; }
 }
 .noscript { position: fixed; inset: auto 0 0 0; margin: 0; padding: 1em; background: var(--paper); color: var(--ink); text-align: center; }
 
@@ -194,7 +195,8 @@ h1 { margin: 0 0 0.45em; font-size: clamp(2rem, 3.9vw, 3.5rem); line-height: 1.1
 }
 .after { position: absolute; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(94vw, 40rem); z-index: 4; display: grid; gap: 12px; justify-items: center; }
 .after .row, .slip .row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; }
-.after .row .go-again { order: -1; flex-basis: 100%; }
+.after .row { display: grid; grid-template-columns: auto auto; justify-content: center; }
+.after .row .go-again { grid-column: 1 / -1; justify-self: center; order: -1; }
 .slip .big { min-height: 56px; font-size: 1.25rem; }
 .after .keep { margin: 0; padding: 4px 10px; background: var(--paper); color: var(--ink); border: 1.5px solid var(--graphite); font-size: 0.9375rem; text-align: center; }
 .go-again { background: var(--graphite); color: #fff; box-shadow: 4px 4px 0 var(--pencil-blue), 7px 7px 0 var(--pencil-red); }

@@ -17,7 +17,7 @@ const STILL = 5 * FPS;
 /** The page opens a moment before the fingertips touch, which is also where the poster in the CSS was drawn. */
 const OPENING = 90;
 /** Later takes start with the hands already coming up, so the sheet is never empty. */
-const START = 18;
+const START = 30;
 const HEAL = 3000;
 const CX = 16 / 18;
 /** The frame shows a window one unit wide, centred where the hands meet; this is how far it is zoomed in. @param {number} aspect */
