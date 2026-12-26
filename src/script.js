@@ -277,7 +277,7 @@ function tracksFor(view, plan, width, height) {
     ];
   } else {
     carrier = mirror
-      ? [{ t: 800, pose: "two", tip: [cx + 0.55, 1.5], roll: -6, size }, { t: 1500, tip: [cx + 0.55, 0.55] }]
+      ? [{ t: 1800, pose: "two", tip: [cx + 0.55, 1.5], roll: -6, size }, { t: 2600, tip: [cx + 0.55, 0.55] }]
       : [{ t: 800, pose: "vee", tip: [cx, 1.5], roll: 0, size }, { t: 1700, tip: [cx, 0.5] }, { t: 2600 }];
     if (plan.crossWhileCalling) {
       const t0 = mirror ? 2800 : 2000;
